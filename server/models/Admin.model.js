@@ -43,5 +43,12 @@ adminSchema.methods.comparePassword = function (candidatePassword, cb) {
     });
   };
 
+// Never send the password hash back in API responses.
+adminSchema.set("toJSON", {
+  transform: (doc, ret) => {
+    delete ret.password;
+    return ret;
+  },
+});
 module.exports = mongoose.model('Admin', adminSchema);
  

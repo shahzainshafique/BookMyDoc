@@ -12,27 +12,34 @@ const {
   updateDoctorProfile,
   upload,
 } = require("../controller/doctor.controller");
-// const multer  = require('multer')
-// const upload = multer({ dest: 'uploads/' })
-
-const { verifyToken } = require("../middleware/auth");
+const { verifyToken, requireRole } = require("../middleware/auth");
 
 const router = express.Router();
+const doctorOnly = [verifyToken, requireRole("doctor")];
 
-router.use("/signup", createDoctor);
-router.use("/login", loginDoctor);
-router.use("/get-appointments-count", verifyToken, getTotalAppointments);
-router.use(
+// Runs multer and turns its errors (bad type, too large) into a 400.
+const uploadImage = (req, res, next) =>
+  upload.single("image")(req, res, (err) => {
+    if (err) {
+      return res.status(400).send({ error: err.message });
+    }
+    next();
+  });
+
+router.post("/signup", createDoctor);
+router.post("/login", loginDoctor);
+router.get("/get-appointments-count", ...doctorOnly, getTotalAppointments);
+router.post(
   "/update-doctor-profile/:doctorId",
-  verifyToken,
-  upload.single("image"),
+  ...doctorOnly,
+  uploadImage,
   updateDoctorProfile
 );
-router.use("/get-all-patients/:doctorId", verifyToken, getPatientsByDoc);
-router.use("/appointments/create", verifyToken, createDocAppointment);
-router.use("/appointments/create-patient", verifyToken, createPatient);
-router.use("/appointments/:doctorId", verifyToken, fetchDoctorAppointments);
-router.use("/update-appointment", verifyToken, rescheduleAppointment);
-router.use("/cancel-appointment", verifyToken, cancelAppointment);
+router.get("/get-all-patients/:doctorId", ...doctorOnly, getPatientsByDoc);
+router.post("/appointments/create", ...doctorOnly, createDocAppointment);
+router.post("/appointments/create-patient", ...doctorOnly, createPatient);
+router.get("/appointments/:doctorId", ...doctorOnly, fetchDoctorAppointments);
+router.post("/update-appointment", ...doctorOnly, rescheduleAppointment);
+router.post("/cancel-appointment", ...doctorOnly, cancelAppointment);
 
 module.exports = router;
