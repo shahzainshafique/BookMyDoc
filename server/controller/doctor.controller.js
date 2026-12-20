@@ -2,42 +2,90 @@ const { default: mongoose } = require("mongoose");
 const multer = require("multer");
 const Doctor = require("../models/Doctors.model");
 const Patient = require("../models/Patients.model");
-const jwt = require("jsonwebtoken");
 const { v4: uuidv4 } = require("uuid");
-const JWT_SECRET = process.env.JWT_SECRET;
+const { signToken } = require("../middleware/auth");
 const fs = require("fs");
 const path = require("path");
 
+const UPLOAD_DIR = path.join(__dirname, "../uploads");
+const ALLOWED_IMAGE_TYPES = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+};
+
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
-    cb(null, "./uploads");
+    fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+    cb(null, UPLOAD_DIR);
   },
+  // Never use the client's file name: it can contain path segments.
   filename: function (req, file, cb) {
-    const uniqueName = `${Date.now()}-${file.originalname}`;
-    cb(null, uniqueName);
+    cb(null, `${Date.now()}-${uuidv4()}${ALLOWED_IMAGE_TYPES[file.mimetype]}`);
   },
 });
 
 const upload = multer({
   storage,
+  limits: { fileSize: 2 * 1024 * 1024, files: 1 },
   fileFilter: function (req, file, cb) {
-    if (file.mimetype === "image/jpeg" || file.mimetype === "image/png") {
+    if (ALLOWED_IMAGE_TYPES[file.mimetype]) {
       cb(null, true);
     } else {
       cb(new Error("Only .jpeg or .png files are allowed!"));
     }
   },
 });
+
+// Copies only the listed fields that are present in the request body.
+const pick = (source, fields) =>
+  fields.reduce((acc, field) => {
+    if (source && source[field] !== undefined) {
+      acc[field] = source[field];
+    }
+    return acc;
+  }, {});
+
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// The doctor id always comes from the token. A different id in the URL or
+// body means the caller is trying to act on another doctor's data.
+const resolveDoctorId = (req, res) => {
+  const doctorId = req.user.id;
+  const requested = (req.params && req.params.doctorId) || (req.body && req.body.doctorId);
+  if (requested && requested !== doctorId) {
+    res.status(403).send({ error: "Forbidden" });
+    return null;
+  }
+  return doctorId;
+};
 module.exports.upload = upload;
 
+const removeUploadedFile = (req) => {
+  if (req.file && fs.existsSync(req.file.path)) {
+    fs.unlinkSync(req.file.path);
+  }
+};
+
 exports.updateDoctorProfile = async (req, res) => {
-  const { doctorId } = req.params;
-  const updateData = req.body;
+  const doctorId = resolveDoctorId(req, res);
+  if (!doctorId) {
+    removeUploadedFile(req);
+    return;
+  }
+  // Only profile fields can be changed here: never the password, email,
+  // appointments or waitlist.
+  const updateData = pick(req.body, [
+    "firstname",
+    "lastname",
+    "specialization",
+    "availableSlots",
+  ]);
   try {
     // Find the doctor to get the existing profile image
     const doctor = await Doctor.findById(doctorId);
 
     if (!doctor) {
+      removeUploadedFile(req);
       return res.status(404).json({ message: "Doctor not found." });
     }
 
@@ -47,7 +95,7 @@ exports.updateDoctorProfile = async (req, res) => {
 
       // Check if there's an existing image and delete it
       if (doctor.profileImage) {
-        const oldImagePath = path.join(__dirname, "../", doctor.profileImage);
+        const oldImagePath = path.join(UPLOAD_DIR, path.basename(doctor.profileImage));
         if (fs.existsSync(oldImagePath)) {
           fs.unlinkSync(oldImagePath); // Delete the old image
         }
@@ -67,6 +115,7 @@ exports.updateDoctorProfile = async (req, res) => {
       .status(200)
       .json({ message: "Doctor profile updated.", doctor: updatedDoctor });
   } catch (error) {
+    removeUploadedFile(req);
     console.error("Error updating doctor profile:", error);
     res.status(500).json({ error: "Internal Server Error" });
   }
@@ -74,41 +123,48 @@ exports.updateDoctorProfile = async (req, res) => {
 
 exports.createDoctor = async (req, res) => {
   try {
-    const doctor = new Doctor(req.body);
+    const doctor = new Doctor(
+      pick(req.body, [
+        "firstname",
+        "lastname",
+        "email",
+        "password",
+        "specialization",
+        "availableSlots",
+      ])
+    );
     await doctor.save();
     return res.status(200).send(doctor);
   } catch (error) {
-    console.log("ere", error);
     if (error.code === 11000) {
-      res.status(409).send({ error: "Email already exists!" });
+      return res.status(409).send({ error: "Email already exists!" });
     }
-    res.status(500).send(error);
+    if (error.name === "ValidationError") {
+      return res.status(400).send({ error: error.message });
+    }
+    console.error("Error creating doctor:", error);
+    return res.status(500).send({ error: "Internal Server Error" });
   }
 };
 
 exports.loginDoctor = async (req, res) => {
   try {
-    const doctor = await Doctor.findOne({ email: req.body.email });
-    console.log("login", doctor);
+    const doctor = await Doctor.findOne({ email: String(req.body.email || "") });
     if (!doctor) {
-      return res
-        .status(400)
-        .send({ error: "No doctor found with the provided email!" });
+      return res.status(401).send({ error: "Invalid email or password!" });
     }
-    doctor.comparePassword(req.body.password, (err, isMatch) => {
-      if (!!err || !isMatch) {
-        console.log("in here");
-        return res.status(401).send({ error: "Wrong Password!" });
+    doctor.comparePassword(String(req.body.password || ""), (err, isMatch) => {
+      if (err || !isMatch) {
+        return res.status(401).send({ error: "Invalid email or password!" });
       }
-      const token = jwt.sign({ id: doctor._id }, JWT_SECRET, {
-        expiresIn: "1d",
-      });
+      const token = signToken(doctor._id, "doctor", "1d");
       return res
         .status(200)
         .send({ doctor, token, expiresIn: "86400", userType: "doctor" });
     });
   } catch (error) {
-    res.status(500).send(error);
+    console.error("Error logging in doctor:", error);
+    return res.status(500).send({ error: "Internal Server Error" });
   }
 };
 
@@ -148,7 +204,8 @@ exports.addToWaitlist = async (req, res) => {
 };
 exports.getTotalAppointments = async (req, res) => {
   try {
-    const { doctorId } = req.body;
+    const doctorId = resolveDoctorId(req, res);
+    if (!doctorId) return;
     const totalAppointments = await Doctor.aggregate([
       {
         $match: {
@@ -174,15 +231,19 @@ exports.getTotalAppointments = async (req, res) => {
     if (!totalAppointments) {
       return res.status(404).send({ message: "No Appointments Found" });
     }
-    return res.status(200).send(...totalAppointments);
+    return res
+      .status(200)
+      .send(totalAppointments[0] || { _id: doctorId, totalAppointments: 0 });
   } catch (error) {
-    res.status(500).send({ error });
+    console.error("Error counting appointments:", error);
+    return res.status(500).send({ error: "Internal Server Error" });
   }
 };
 
 exports.fetchDoctorAppointments = async (req, res) => {
   try {
-    const { doctorId } = req.params;
+    const doctorId = resolveDoctorId(req, res);
+    if (!doctorId) return;
     const { date } = req.query;
     if (!doctorId) {
       return res.status(400).send({ message: "Doctor ID is required!" });
@@ -209,7 +270,10 @@ exports.fetchDoctorAppointments = async (req, res) => {
         $lte: endOfDay,
       };
     }
-    const doctor = await Doctor.findOne(query).populate("appointments.patient");
+    const doctor = await Doctor.findOne(query).populate(
+      "appointments.patient",
+      "firstname lastname phonenumber email isGuest"
+    );
     if (!doctor) {
       return res.status(404).send({ error: "Doctor not found." });
     }
@@ -233,13 +297,15 @@ exports.fetchDoctorAppointments = async (req, res) => {
   }
 };
 exports.cancelAppointment = async (req, res) => {
+  const doctorId = resolveDoctorId(req, res);
+  if (!doctorId) return;
+
   const session = await mongoose.startSession();
   session.startTransaction();
 
   try {
-    const { appointmentId, doctorId, patientId } = req.body;
+    const { appointmentId, patientId } = req.body;
     const cancellationTime = new Date();
-    console.log(req.body);
     // Validate inputs
     if (
       !appointmentId ||
@@ -331,16 +397,17 @@ exports.cancelAppointment = async (req, res) => {
     session.endSession();
     console.error("Error in cancelAppointment:", error);
     return res
-      .status(500)
-      .json({ error: error.message || "Internal Server Error" });
+      .status(400)
+      .json({ error: error.message || "Could not cancel appointment" });
   }
 };
 
 exports.rescheduleAppointment = async (req, res) => {
   try {
+    const doctorId = resolveDoctorId(req, res);
+    if (!doctorId) return;
     const {
       patientId,
-      doctorId,
       oldAppointmentDate,
       oldAppointmentTime,
       newAppointmentDate,
@@ -403,24 +470,30 @@ exports.rescheduleAppointment = async (req, res) => {
     } catch (error) {
       await session.abortTransaction();
       session.endSession();
-      res.status(500).send({ error });
+      console.error("Error rescheduling appointment:", error);
+      return res.status(500).send({ error: "Internal Server Error" });
     }
   } catch (error) {
-    res.status(500).send({ error });
+    console.error("Error rescheduling appointment:", error);
+    return res.status(500).send({ error: "Internal Server Error" });
   }
 };
 exports.createDocAppointment = async (req, res) => {
   try {
+    const doctorId = resolveDoctorId(req, res);
+    if (!doctorId) return;
     const {
       patientId,
-      doctorId,
       appointmentDate,
       appointmentTime,
       appointmentLocation,
     } = req.body;
 
-    if (!mongoose.Types.ObjectId.isValid(doctorId)) {
-      return res.status(400).send({ error: "Invalid doctor ID" });
+    if (!mongoose.Types.ObjectId.isValid(patientId)) {
+      return res.status(400).send({ error: "Invalid patient ID" });
+    }
+    if (!(await Patient.exists({ _id: patientId }))) {
+      return res.status(404).send({ error: "Patient not found" });
     }
 
     // Generate a unique appointment ID
@@ -522,15 +595,22 @@ exports.createDocAppointment = async (req, res) => {
     return res.status(500).send({ error: "Internal Server Error" });
   }
 };
+// Doctors add walk-in patients as guest records. They never set a
+// password or appointments for the patient.
 exports.createPatient = async (req, res) => {
   try {
-    console.log(req.body);
-    const patient = new Patient(req.body);
+    const patient = new Patient({
+      ...pick(req.body, ["firstname", "lastname", "phonenumber", "email"]),
+      isGuest: true,
+    });
     await patient.save();
     return res.status(200).send(patient);
   } catch (error) {
+    if (error.name === "ValidationError") {
+      return res.status(400).send({ error: error.message });
+    }
     console.error("Error creating patient:", error);
-    res.status(500).send(error);
+    return res.status(500).send({ error: "Internal Server Error" });
   }
 };
 // Public-facing list of doctors used by patients to browse and book.
@@ -540,15 +620,17 @@ exports.getAllDoctors = async (req, res) => {
     const { search, specialization } = req.query;
     const query = {};
 
-    if (specialization) {
+    if (typeof specialization === "string" && specialization) {
       query.specialization = specialization;
     }
 
-    if (search) {
+    if (typeof search === "string" && search) {
+      // Treat the search text literally, not as a regular expression.
+      const pattern = escapeRegex(search.slice(0, 100));
       query.$or = [
-        { firstname: { $regex: search, $options: "i" } },
-        { lastname: { $regex: search, $options: "i" } },
-        { specialization: { $regex: search, $options: "i" } },
+        { firstname: { $regex: pattern, $options: "i" } },
+        { lastname: { $regex: pattern, $options: "i" } },
+        { specialization: { $regex: pattern, $options: "i" } },
       ];
     }
 
@@ -566,7 +648,7 @@ exports.getAllDoctors = async (req, res) => {
 
 exports.getPatientsByDoc = async (req, res) => {
   try {
-    const { doctorId } = req.params;
+    const doctorId = req.user.id;
 
     // Find appointments for this doctor across all patients
     const patientsWithAppointments = await Patient.find({
@@ -587,9 +669,6 @@ exports.getPatientsByDoc = async (req, res) => {
     return res.status(200).json(uniquePatients);
   } catch (error) {
     console.error("Error fetching patients:", error);
-    res.status(500).json({
-      message: "Error fetching patients",
-      error: error.message,
-    });
+    res.status(500).json({ message: "Error fetching patients" });
   }
 };

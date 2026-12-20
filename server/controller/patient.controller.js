@@ -1,15 +1,23 @@
 const Patient = require("../models/Patients.model");
-const jwt = require("jsonwebtoken");
 const mongoose = require("mongoose");
 const { v4: uuidv4 } = require("uuid");
 const Doctor = require("../models/Doctors.model");
-
-const JWT_SECRET = process.env.JWT_SECRET;
+const { signToken } = require("../middleware/auth");
 
 //create new Patient
 exports.createPatient = async (req, res) => {
   try {
-    const patient = new Patient(req.body);
+    const { firstname, lastname, phonenumber, email, password } = req.body;
+    // Self sign-up always creates a full (non-guest) account with no
+    // appointments; those fields are never taken from the request.
+    const patient = new Patient({
+      firstname,
+      lastname,
+      phonenumber,
+      email,
+      password,
+      isGuest: false,
+    });
     await patient.save();
     return res.status(200).send(patient);
   } catch (error) {
@@ -17,31 +25,36 @@ exports.createPatient = async (req, res) => {
     if (error.code === 11000) {
       return res.status(409).send({ error: "Email already exists!" });
     }
+    if (error.name === "ValidationError") {
+      return res.status(400).send({ error: error.message });
+    }
     return res.status(500).send({ error: "Internal Server Error" });
   }
 };
 
 exports.loginPatient = async (req, res) => {
   try {
-    const patient = await Patient.findOne({ email: req.body.email });
-    if (!patient) {
-      return res.status(400).send({ error: "User not found" });
+    // Guest records created by doctors have no password and cannot log in.
+    const patient = await Patient.findOne({
+      email: String(req.body.email || ""),
+      isGuest: { $ne: true },
+    });
+    if (!patient || !patient.password) {
+      return res.status(401).send({ error: "Invalid email or password!" });
     }
-    patient.comparePassword(req.body.password, (err, isMatch) => {
+    patient.comparePassword(String(req.body.password || ""), (err, isMatch) => {
       // Reject on hashing error OR when the password does not match.
       if (err || !isMatch) {
-        return res.status(401).send({ error: "Wrong Password!" });
+        return res.status(401).send({ error: "Invalid email or password!" });
       }
-      const token = jwt.sign({ id: patient._id }, JWT_SECRET, {
-        expiresIn: "1h",
-      });
+      const token = signToken(patient._id, "patient", "1h");
       return res
         .status(200)
         .send({ patient, token, expiresIn: "3600", userType: "patient" });
     });
   } catch (exp) {
-    console.log(exp);
-    res.status(500).send(exp);
+    console.error("Error logging in patient:", exp);
+    return res.status(500).send({ error: "Internal Server Error" });
   }
 };
 

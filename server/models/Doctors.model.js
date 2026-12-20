@@ -113,4 +113,11 @@ doctorSchema.methods.comparePassword = function (candidatePassword, cb) {
     cb(null, isMatch);
   });
 };
+// Never send the password hash back in API responses.
+doctorSchema.set("toJSON", {
+  transform: (doc, ret) => {
+    delete ret.password;
+    return ret;
+  },
+});
 module.exports = mongoose.model("Doctor", doctorSchema);

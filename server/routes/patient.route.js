@@ -8,16 +8,17 @@ const {
   getPatientAppointments,
 } = require("../controller/patient.controller");
 const { getAllDoctors } = require("../controller/doctor.controller");
-const { verifyToken } = require("../middleware/auth");
+const { verifyToken, requireRole } = require("../middleware/auth");
 
 const router = express.Router();
+const patientOnly = [verifyToken, requireRole("patient")];
 
-router.use("/signup", createPatient);
-router.use("/login", loginPatient);
-router.use("/doctors", verifyToken, getAllDoctors);
-router.use("/book-appointment", verifyToken, bookAppointment);
-router.use("/cancel-appointment", verifyToken, cancelAppointment);
-router.use("/get-appointments", verifyToken, getPatientAppointments);
-router.use("/update-appointment", verifyToken, reScheduleAppointment);
+router.post("/signup", createPatient);
+router.post("/login", loginPatient);
+router.get("/doctors", ...patientOnly, getAllDoctors);
+router.post("/book-appointment", ...patientOnly, bookAppointment);
+router.post("/cancel-appointment", ...patientOnly, cancelAppointment);
+router.get("/get-appointments", ...patientOnly, getPatientAppointments);
+router.post("/update-appointment", ...patientOnly, reScheduleAppointment);
 
 module.exports = router;

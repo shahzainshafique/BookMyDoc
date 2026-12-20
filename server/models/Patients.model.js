@@ -87,4 +87,11 @@ patientSchema.methods.comparePassword = function (candidatePassword, cb) {
     cb(null, isMatch);
   });
 };
+// Never send the password hash back in API responses.
+patientSchema.set("toJSON", {
+  transform: (doc, ret) => {
+    delete ret.password;
+    return ret;
+  },
+});
 module.exports = mongoose.model("Patient", patientSchema);
