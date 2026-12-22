@@ -7,42 +7,42 @@ import { FaCalendarTimes } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 
+const capitalizeFirstLetter = (str) => {
+  return str.charAt(0).toUpperCase() + str.slice(1);
+};
+
+const getStatusLabel = (status) => {
+  const capitalizedStatus = capitalizeFirstLetter(status);
+
+  switch (status) {
+    case "pending":
+      return (
+        <span className="bg-gray-100 text-gray-800 text-xs font-medium me-2 px-2.5 py-0.5 rounded-full dark:bg-gray-700 dark:text-gray-300">
+          {capitalizedStatus}
+        </span>
+      );
+    case "cancelled":
+      return (
+        <span className="bg-red-100 text-red-800 text-xs font-medium me-2 px-2.5 py-0.5 rounded-full dark:bg-red-700 dark:text-red-300">
+          {capitalizedStatus}
+        </span>
+      );
+    case "completed":
+      return (
+        <span className="bg-green-100 text-green-800 text-xs font-medium me-2 px-2.5 py-0.5 rounded-full dark:bg-green-900 dark:text-green-300">
+          {capitalizedStatus}
+        </span>
+      );
+    default:
+      return (
+        <span className="bg-blue-100 text-blue-800 text-xs font-medium me-2 px-2.5 py-0.5 rounded-full dark:bg-gray-700 dark:text-gray-300">
+          {capitalizedStatus}
+        </span>
+      );
+  }
+};
+
 const DocTodayApp = () => {
-  const capitalizeFirstLetter = (str) => {
-    return str.charAt(0).toUpperCase() + str.slice(1);
-  };
-
-  const getStatusLabel = (status) => {
-    const capitalizedStatus = capitalizeFirstLetter(status);
-
-    switch (status) {
-      case "pending":
-        return (
-          <span className="bg-gray-100 text-gray-800 text-xs font-medium me-2 px-2.5 py-0.5 rounded-full dark:bg-gray-700 dark:text-gray-300">
-            {capitalizedStatus}
-          </span>
-        );
-      case "cancelled":
-        return (
-          <span className="bg-red-100 text-red-800 text-xs font-medium me-2 px-2.5 py-0.5 rounded-full dark:bg-red-700 dark:text-red-300">
-            {capitalizedStatus}
-          </span>
-        );
-      case "completed":
-        return (
-          <span className="bg-green-100 text-green-800 text-xs font-medium me-2 px-2.5 py-0.5 rounded-full dark:bg-green-900 dark:text-green-300">
-            {capitalizedStatus}
-          </span>
-        );
-      default:
-        return (
-          <span className="bg-blue-100 text-blue-800 text-xs font-medium me-2 px-2.5 py-0.5 rounded-full dark:bg-gray-700 dark:text-gray-300">
-            {capitalizedStatus}
-          </span>
-        );
-    }
-  };
-
   const { getTodayAppointments, cancelAppointment, rescheduleAppointment } =
     useDocCall();
   const doctorId = useSelector((state) => state.auth.doctorId);
@@ -62,36 +62,14 @@ const DocTodayApp = () => {
     { Header: "Action", accessor: "button" },
   ];
 
+  // Keep the raw appointments; table rows are built at render time so the
+  // action buttons always use the current handlers.
   const fetchAppointments = useCallback(async () => {
-    const { appointments: docApps } = await getTodayAppointments(doctorId);
-    console.log("Fetched Appointments:", docApps);
+    const result = await getTodayAppointments(doctorId);
+    const docApps = result?.appointments;
 
     if (Array.isArray(docApps)) {
-      const formattedData = docApps.map((appointment) => ({
-        ...appointment,
-        name: ()=><strong>{appointment.patient?.firstname || ''} {appointment.patient?.lastname || ''}</strong>,
-        time: appointment.appointmentTime || "N/A",
-        location: appointment.appointmentLocation || "N/A",
-        status: getStatusLabel(appointment.appointmentStatus),
-        button: () => (
-          <div className="space-x-2">
-            <button
-              className="bg-gray-200 text-gray-600 px-2 py-1 rounded"
-              onClick={() => handleCancellation(appointment)}
-            >
-              Cancel
-            </button>
-            <button
-              className="bg-green-500 text-white px-2 py-1 rounded"
-              onClick={() => handleReschedule(appointment)}
-            >
-              Reschedule
-            </button>
-          </div>
-        ),
-      }));
-
-      setAppointments(formattedData);
+      setAppointments(docApps);
     } else {
       console.error("Expected an array but got:", docApps);
     }
@@ -147,7 +125,35 @@ const DocTodayApp = () => {
 
   useEffect(() => {
     fetchAppointments();
-  }, []);
+  }, [fetchAppointments]);
+
+  const rows = appointments.map((appointment) => ({
+    ...appointment,
+    name: () => (
+      <strong>
+        {appointment.patient?.firstname || ""} {appointment.patient?.lastname || ""}
+      </strong>
+    ),
+    time: appointment.appointmentTime || "N/A",
+    location: appointment.appointmentLocation || "N/A",
+    status: getStatusLabel(appointment.appointmentStatus),
+    button: () => (
+      <div className="space-x-2">
+        <button
+          className="bg-gray-200 text-gray-600 px-2 py-1 rounded"
+          onClick={() => handleCancellation(appointment)}
+        >
+          Cancel
+        </button>
+        <button
+          className="bg-green-500 text-white px-2 py-1 rounded"
+          onClick={() => handleReschedule(appointment)}
+        >
+          Reschedule
+        </button>
+      </div>
+    ),
+  }));
 
   return (
     <div className="flex flex-col space-y-4">
@@ -159,7 +165,7 @@ const DocTodayApp = () => {
     >
       Add new +
     </button>
-        <Table columns={columns} data={appointments} /></>
+        <Table columns={columns} data={rows} /></>
 
       ) : (
         <div className="flex flex-col rounded-2xl space-y-4 p-20 items-center justify-center bg-white">

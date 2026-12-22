@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
@@ -75,7 +75,7 @@ const AddAppointment = () => {
       }
     };
     loadPatients();
-  }, []);
+  }, [currentUser, getPatients]);
 
   const onSubmitPatient = useCallback(
     async (data) => {
@@ -114,7 +114,7 @@ const AddAppointment = () => {
         // Consider adding user-friendly error handling
       }
     },
-    [resetPatient, setValue]
+    [addPatient, resetPatient, setValue]
   );
 
   const onSubmitAppointment = useCallback(
@@ -143,7 +143,7 @@ const AddAppointment = () => {
         // Consider adding user-friendly error handling
       }
     },
-    [currentUser, createAppointment, resetAppointment]
+    [currentUser, patientId, createAppointment, resetAppointment]
   );
 
   // Modal toggle handlers

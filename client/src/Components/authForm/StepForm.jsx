@@ -131,8 +131,8 @@ const StepForm = () => {
                   {formStep === 3 ? "Submit" : "Save and Next"}
                 </button>
               </div>
-                  {formStep === 1 ?  <p class="text-sm font-light text-gray-500 light:text-gray-400">
-                          Already have an account? <a href="logindoc" class="font-medium text-primary-600 hover:underline light:text-primary-500">Login here</a>
+                  {formStep === 1 ?  <p className="text-sm font-light text-gray-500 light:text-gray-400">
+                          Already have an account? <a href="logindoc" className="font-medium text-primary-600 hover:underline light:text-primary-500">Login here</a>
                       </p>:""}
             </form>
           </div>
