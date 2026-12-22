@@ -1,18 +1,25 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import useAuthCall from "../../../Hooks/useAuthCall";
 const Otp = () => {
-  const otpInputs = Array(4)
-    .fill(null)
-    .map(() => useRef(null));
+  const OTP_LENGTH = 4;
+  const otpInputRefs = useRef([]);
+  const otpInputs = Array.from({ length: OTP_LENGTH }, (_, index) => ({
+    get current() {
+      return otpInputRefs.current[index] || null;
+    },
+  }));
+  const otpRequested = useRef(false);
 
   const [disabledField, setDisabledField] = useState(false);
   const { reqOTP, verifyOtp } = useAuthCall();
   const userEmail = useSelector((state) => state.auth.currentUser);
-  console.log(userEmail);
   useEffect(() => {
+    // Request the code once per visit, even when StrictMode runs effects twice.
+    if (otpRequested.current || !userEmail) return;
+    otpRequested.current = true;
     reqOTP({ email: userEmail, userType: "doctor" });
-  }, []);
+  }, [reqOTP, userEmail]);
   const focusInput = (inputs, index) => {
     inputs[index].current.focus();
   };
@@ -48,11 +55,12 @@ const Otp = () => {
   };
   const handleSubmit = (e) => {
     e.preventDefault();
-    verifyOtp({ userEmail, otpValue });
-    console.log("submitted");
+    const otpValue = otpInputs.map((input) => input.current?.value || "").join("");
+    verifyOtp({ email: userEmail, otp: otpValue });
   };
 
   const maskEmail = (email) => {
+    if (!email || !email.includes("@")) return "";
     const [localPart, domainPart] = email.split("@");
 
     const maskedLocal =
@@ -78,10 +86,10 @@ const Otp = () => {
         </header>
         <form id="otp-form">
           <div className="flex items-center justify-center gap-3">
-            {otpInputs.map((inputsRef, index) => (
+            {otpInputs.map((_, index) => (
               <input
                 key={index}
-                ref={inputsRef}
+                ref={(el) => (otpInputRefs.current[index] = el)}
                 disabled={disabledField}
                 type="text"
                 className="w-14 h-14 text-center text-2xl font-extrabold text-slate-900 bg-slate-100 border border-transparent hover:border-slate-200 appearance-none rounded p-4 outline-none focus:bg-white focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
@@ -105,7 +113,7 @@ const Otp = () => {
           </div>
         </form>
         <div className="text-sm text-slate-500 mt-4">
-          Didn't receive code?{" "}
+          Didn&apos;t receive code?{" "}
           <a
             className="font-medium text-indigo-500 hover:text-indigo-600"
             href="#0"

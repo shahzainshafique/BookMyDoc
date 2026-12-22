@@ -1,14 +1,13 @@
-import React from "react";
+import PropTypes from "prop-types";
 
 const Field = ({
   label,
-  value,
   name,
   type,
   placeholder,
   register,
   regVal,
-  errors,
+  errors = {},
   disabled,
   options, // New prop for select options
   ...props
@@ -59,6 +58,23 @@ const Field = ({
       )}
     </div>
   );
+};
+
+Field.propTypes = {
+  label: PropTypes.node,
+  name: PropTypes.string,
+  type: PropTypes.string,
+  placeholder: PropTypes.string,
+  register: PropTypes.func,
+  regVal: PropTypes.string,
+  errors: PropTypes.objectOf(PropTypes.shape({ message: PropTypes.string })),
+  disabled: PropTypes.bool,
+  options: PropTypes.arrayOf(
+    PropTypes.shape({
+      value: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+      label: PropTypes.node,
+    })
+  ),
 };
 
 export default Field;

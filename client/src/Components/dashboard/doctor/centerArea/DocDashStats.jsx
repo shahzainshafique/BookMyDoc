@@ -1,4 +1,3 @@
-import React from "react";
 import {
   FaUserInjured,
   FaFileMedical,
@@ -18,7 +17,7 @@ const DocDashStats = () => {
       <h1 className="font-semibold text-2xl">Statistics</h1>
       <div className="flex flex-row items-center justify-evenly p-6 rounded-2xl bg-white space-x-5">
         {data.map((d) => (
-          <div className="flex flex-row items-center space-x-4">
+          <div key={d.name} className="flex flex-row items-center space-x-4">
             <span className="text-4xl">{d.icon}</span>
             <div className="flex flex-col">
               <h1 className="text-2xl">{d.count}</h1>

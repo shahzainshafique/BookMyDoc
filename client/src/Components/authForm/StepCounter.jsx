@@ -1,3 +1,5 @@
+import PropTypes from "prop-types";
+
 const StepCounter = ({ currentStep,setFormStep }) => {
     return (
       <ol className="flex items-center justify-center text-sm font-medium text-center text-gray-500 bg-white border border-gray-200 rounded-lg shadow-sm light:text-gray-400 sm:text-base light:bg-gray-800 light:border-gray-700 sm:p-4 sm:space-x-4 rtl:space-x-reverse">
@@ -25,5 +27,10 @@ const StepCounter = ({ currentStep,setFormStep }) => {
     );
   };
   
+  StepCounter.propTypes = {
+    currentStep: PropTypes.number.isRequired,
+    setFormStep: PropTypes.func.isRequired,
+  };
+
   export default StepCounter;
   

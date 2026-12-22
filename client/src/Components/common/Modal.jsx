@@ -1,3 +1,5 @@
+import PropTypes from "prop-types";
+
 const Modal = ({ isOpen, onClose, title, children }) => {
     if (!isOpen) return null;
     return (
@@ -16,4 +18,11 @@ const Modal = ({ isOpen, onClose, title, children }) => {
     );
   };
 
-export default Modal
+Modal.propTypes = {
+  isOpen: PropTypes.bool,
+  onClose: PropTypes.func.isRequired,
+  title: PropTypes.node,
+  children: PropTypes.node,
+};
+
+export default Modal;
