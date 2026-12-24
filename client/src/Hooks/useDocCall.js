@@ -1,6 +1,7 @@
 import axios from "axios";
 import { useMemo } from "react";
 import { useSelector } from "react-redux";
+import { localDayKey } from "../Helpers/dates";
 
 const useDocCall = () => {
   const url = import.meta.env.VITE_BACKEND_URL;
@@ -9,11 +10,8 @@ const useDocCall = () => {
   return useMemo(() => {
     const getTodayAppointments = async () => {
       try {
-        const today = new Date().toISOString().split("T")[0];
-        console.log(today);
         const { data } = await axios.get(
-          `${url}/api/doctor/appointments/${doctorId}`,
-          // `${url}/api/doctor/appointments/${doctorId}?date=${today}`,
+          `${url}/api/doctor/appointments/${doctorId}?date=${localDayKey()}`,
           {
             headers: {
               Authorization: token,
@@ -124,7 +122,20 @@ const useDocCall = () => {
         throw error;
       }
     }
-    return { getTodayAppointments, cancelAppointment, rescheduleAppointment, createAppointment, addPatient,getPatients, updateDoctor  };
+    const getProfile = async () => {
+      const { data } = await axios.get(`${url}/api/doctor/me`, {
+        headers: { Authorization: token },
+      });
+      return data.doctor;
+    };
+    const getStats = async () => {
+      const { data } = await axios.get(
+        `${url}/api/doctor/stats?date=${localDayKey()}`,
+        { headers: { Authorization: token } }
+      );
+      return data;
+    };
+    return { getProfile, getStats, getTodayAppointments, cancelAppointment, rescheduleAppointment, createAppointment, addPatient,getPatients, updateDoctor  };
   }, [url, doctorId, token]);
 
 };

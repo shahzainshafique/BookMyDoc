@@ -148,6 +148,32 @@ describe("appointments", () => {
       .expect(400);
   });
 
+  test("a day with no appointments is an empty list, not a 404", async () => {
+    const { token, doctor } = await h.signUpAndLoginDoctor();
+    const res = await h
+      .api()
+      .get(`/api/doctor/appointments/${doctor._id}?date=${h.futureDate(2)}`)
+      .set("Authorization", token)
+      .expect(200);
+    expect(res.body.appointments).toEqual([]);
+  });
+
+  test("orders appointments by date, then time", async () => {
+    const { token, doctor } = await h.signUpAndLoginDoctor();
+    const guest = (await addGuest(token).expect(200)).body;
+    const day = h.futureDate(3);
+    await createAppointment(token, { patientId: guest._id, appointmentDate: h.futureDate(4), appointmentTime: "08:00" }).expect(201);
+    await createAppointment(token, { patientId: guest._id, appointmentDate: day, appointmentTime: "15:00" }).expect(201);
+    await createAppointment(token, { patientId: guest._id, appointmentDate: day, appointmentTime: "09:30" }).expect(201);
+
+    const res = await h
+      .api()
+      .get(`/api/doctor/appointments/${doctor._id}`)
+      .set("Authorization", token)
+      .expect(200);
+    expect(res.body.appointments.map((a) => a.appointmentTime)).toEqual(["09:30", "15:00", "08:00"]);
+  });
+
   test("cannot read another doctor's appointments", async () => {
     const { token } = await h.signUpAndLoginDoctor();
     await h
@@ -283,6 +309,63 @@ describe("appointments", () => {
   });
 });
 
+describe("profile and stats", () => {
+  test("returns the logged-in doctor's profile without private fields", async () => {
+    const { token } = await h.signUpAndLoginDoctor();
+    const res = await h.api().get("/api/doctor/me").set("Authorization", token).expect(200);
+    expect(res.body.doctor).toMatchObject({
+      firstname: "Gregory",
+      lastname: "House",
+      email: "house@example.com",
+      specialization: "Diagnostics",
+    });
+    expect(res.body.doctor.password).toBeUndefined();
+    expect(res.body.doctor.appointments).toBeUndefined();
+  });
+
+  test("a patient token cannot read a doctor profile", async () => {
+    const { token } = await h.signUpAndLoginPatient();
+    await h.api().get("/api/doctor/me").set("Authorization", token).expect(403);
+  });
+
+  test("counts patients, today, upcoming and completed, ignoring cancelled", async () => {
+    const { token, doctor } = await h.signUpAndLoginDoctor();
+    const ana = (await addGuest(token).expect(200)).body;
+    const ben = (await addGuest(token, { firstname: "Ben" }).expect(200)).body;
+    const cat = (await addGuest(token, { firstname: "Cat" }).expect(200)).body;
+    const today = h.futureDate(0);
+
+    await createAppointment(token, { patientId: ana._id, appointmentDate: today, appointmentTime: "09:00" }).expect(201);
+    await createAppointment(token, { patientId: ana._id, appointmentDate: h.futureDate(2) }).expect(201);
+    await createAppointment(token, { patientId: ben._id, appointmentDate: h.futureDate(3) }).expect(201);
+    const { appointmentId } = (
+      await createAppointment(token, { patientId: cat._id, appointmentDate: h.futureDate(4) }).expect(201)
+    ).body.appointment;
+    await h
+      .api()
+      .post("/api/doctor/cancel-appointment")
+      .set("Authorization", token)
+      .send({ appointmentId, patientId: cat._id })
+      .expect(200);
+    await Doctor.updateOne(
+      { _id: doctor._id, "appointments.appointmentTime": "09:00" },
+      { $set: { "appointments.$.appointmentStatus": "completed" } }
+    );
+
+    const res = await h
+      .api()
+      .get(`/api/doctor/stats?date=${today}`)
+      .set("Authorization", token)
+      .expect(200);
+    expect(res.body).toEqual({ patients: 2, today: 1, upcoming: 2, completed: 1 });
+  });
+
+  test("stats reject a bad date", async () => {
+    const { token } = await h.signUpAndLoginDoctor();
+    await h.api().get("/api/doctor/stats?date=tomorrow").set("Authorization", token).expect(400);
+  });
+});
+
 describe("profile update", () => {
   const image = path.join(os.tmpdir(), `bookmydoc-avatar-${process.pid}.png`);
   let before;
@@ -309,6 +392,18 @@ describe("profile update", () => {
     for (const name of h.listUploads()) {
       if (!before.has(name)) fs.unlinkSync(path.join(h.uploadsDir, name));
     }
+  });
+
+  test("updates the name without needing an image", async () => {
+    const { token, doctor } = await h.signUpAndLoginDoctor();
+    const res = await h
+      .api()
+      .post(`/api/doctor/update-doctor-profile/${doctor._id}`)
+      .set("Authorization", token)
+      .field("firstname", "Greg")
+      .field("lastname", "Housey")
+      .expect(200);
+    expect(res.body.doctor).toMatchObject({ firstname: "Greg", lastname: "Housey" });
   });
 
   test("updates profile fields but never the password, email or appointments", async () => {

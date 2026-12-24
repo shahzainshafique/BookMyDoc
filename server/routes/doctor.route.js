@@ -10,6 +10,8 @@ const {
   createPatient,
   getPatientsByDoc,
   updateDoctorProfile,
+  getDoctorProfile,
+  getDoctorStats,
   upload,
 } = require("../controller/doctor.controller");
 const { verifyToken, requireRole } = require("../middleware/auth");
@@ -28,6 +30,8 @@ const uploadImage = (req, res, next) =>
 
 router.post("/signup", createDoctor);
 router.post("/login", loginDoctor);
+router.get("/me", ...doctorOnly, getDoctorProfile);
+router.get("/stats", ...doctorOnly, getDoctorStats);
 router.get("/get-appointments-count", ...doctorOnly, getTotalAppointments);
 router.post(
   "/update-doctor-profile/:doctorId",

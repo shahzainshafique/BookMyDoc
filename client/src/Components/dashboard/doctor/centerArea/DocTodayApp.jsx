@@ -157,7 +157,7 @@ const DocTodayApp = () => {
 
   return (
     <div className="flex flex-col space-y-4">
-      <h1 className="font-semibold text-2xl">Today Appointments</h1>
+      <h1 className="font-semibold text-2xl">Today&apos;s Appointments</h1>
       
       {appointments.length > 0 ? (<>      <button
       className="bg-green-500 text-white px-2 py-1 rounded self-end"
