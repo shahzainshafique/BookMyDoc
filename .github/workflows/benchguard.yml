@@ -1,0 +1,51 @@
+name: benchguard
+
+on:
+  pull_request:
+
+# Measures the base branch and this PR on the same machine, one after the other,
+# so the only difference between the two numbers is the code.
+
+# Lets benchguard post its results as one comment on the PR, updated on every push.
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  perf:
+    name: Server benchmarks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    env:
+      # The benchmarks don't use a database, so skip the MongoDB download.
+      MONGOMS_DISABLE_POSTINSTALL: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Measure the base branch
+        run: |
+          git checkout --detach ${{ github.event.pull_request.base.sha }}
+          npm ci
+          if [ -e node_modules/benchguard ]; then
+            npx benchguard --update --baseline "$RUNNER_TEMP/benchguard.json"
+          else
+            echo "benchguard isn't on the base branch yet, so there's nothing to compare against. Skipping."
+          fi
+
+      - name: Measure this PR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git checkout --detach ${{ github.event.pull_request.head.sha }}
+          npm ci
+          # 0.25 = fail when 25% slower. CI machines are noisy, so keep it loose.
+          npx benchguard --baseline "$RUNNER_TEMP/benchguard.json" --threshold 0.25
