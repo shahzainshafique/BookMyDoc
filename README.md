@@ -1,5 +1,7 @@
 # BookMyDoc
 
+**Live demo:** coming soon. Click "Try as doctor" or "Try as patient" to look around without signing up.
+
 A doctor appointment booking app. Doctors manage their schedule and patients; patients browse doctors and book, cancel or reschedule appointments.
 
 - **client/**: React 18, Vite, Redux Toolkit, Tailwind
@@ -51,6 +53,39 @@ cd client
 npm install
 npm run dev
 ```
+
+## Demo mode
+
+With `DEMO_MODE=true` in `server/.env`, the app runs as a public showcase:
+
+- "Try as doctor" and "Try as patient" buttons on the landing and login pages sign straight into demo accounts, with no signup or email code.
+- The server creates the demo data on first start: 8 doctors, 10 patients and their appointments, dated around today. Every day at 03:00 UTC it wipes and recreates the demo accounts, so visitors' changes don't pile up. Accounts that aren't demo accounts are never touched.
+- `npm run seed` (in `server/`) resets the demo data on demand.
+
+Leave `DEMO_MODE` unset anywhere else: the demo route then answers 404 and nothing is seeded.
+
+## Deployment
+
+- **API:** `render.yaml` describes the Render web service (root `server/`, health check `/api/health`).
+- **Client:** deploy `client/` to Vercel; `client/vercel.json` sends every path to the app. Set `VITE_BACKEND_URL` to the API's URL, and set the API's `CLIENT_ORIGIN` to the client's URL.
+- **Database:** a MongoDB Atlas cluster (it's a replica set, which booking needs). Uploaded photos are stored in the database too, so redeploys don't lose them.
+
+## Architecture
+
+```
+React (Vite, Redux)  →  Express API  →  Mongoose  →  MongoDB (Atlas)
+                          │
+                          ├─ middleware/auth.js   token + role check on every protected route
+                          ├─ controller/          one file per account type
+                          ├─ config/fileStore.js  photos in MongoDB (GridFS)
+                          └─ demo/                seed data and the nightly reset
+```
+
+- **Sign-in:** a login returns a signed token holding the account's id and role. Each protected route checks the token and the role, and takes "whose data" from the token, never from the URL or body, so one doctor or patient can't read or change another's records.
+- **Appointments are stored twice,** on the doctor and on the patient, under a shared appointment id. Each side reads its own list in one query with no joins. Booking, cancelling and rescheduling update both copies in one transaction, so they can't drift apart; that's why MongoDB has to run as a replica set.
+- **Files:** profile photos go into MongoDB's GridFS and are served from `/api/files/<id>`, so they survive redeploys on hosts with temporary disks. Photos from older versions stay on disk under `uploads/` and keep working.
+- **Startup repairs:** on connect, the server fixes database indexes left by older versions of the app (`config/fixIndexes.js`).
+- **Tests:** the server suite runs against a real in-memory MongoDB replica set, including transactions, not mocks. CI runs it with the client's lint and build on every pull request.
 
 ## Tests and checks
 

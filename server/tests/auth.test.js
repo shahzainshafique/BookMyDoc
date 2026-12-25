@@ -186,3 +186,10 @@ describe("routing", () => {
     expect(res.headers["x-powered-by"]).toBeUndefined();
   });
 });
+
+describe("health check", () => {
+  test("GET /api/health answers ok without a database call", async () => {
+    const res = await require("supertest")(require("../app")).get("/api/health").expect(200);
+    expect(res.body).toEqual({ ok: true });
+  });
+});

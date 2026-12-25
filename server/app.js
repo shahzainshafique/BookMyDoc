@@ -31,6 +31,7 @@ app.use(
 );
 
 //api routes
+app.get("/api/health", (req, res) => res.status(200).send({ ok: true }));
 app.use("/api/doctor", require("./routes/doctor.route"));
 app.use("/api/patient", require("./routes/patient.route"));
 app.use("/api/admin", require("./routes/admin.route"));
