@@ -12,6 +12,7 @@ const {
   updateDoctorProfile,
   getDoctorProfile,
   getDoctorStats,
+  getOwnDaySlots,
   upload,
 } = require("../controller/doctor.controller");
 const { verifyToken, requireRole } = require("../middleware/auth");
@@ -32,6 +33,7 @@ router.post("/signup", createDoctor);
 router.post("/login", loginDoctor);
 router.get("/me", ...doctorOnly, getDoctorProfile);
 router.get("/stats", ...doctorOnly, getDoctorStats);
+router.get("/slots", ...doctorOnly, getOwnDaySlots);
 router.get("/get-appointments-count", ...doctorOnly, getTotalAppointments);
 router.post(
   "/update-doctor-profile/:doctorId",

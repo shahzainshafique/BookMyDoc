@@ -5,6 +5,7 @@ const Patient = require("../models/Patients.model");
 const { v4: uuidv4 } = require("uuid");
 const { signToken } = require("../middleware/auth");
 const { saveFile, deleteFile } = require("../config/fileStore");
+const { parseDayKey, daySlots } = require("../lib/schedule");
 const fs = require("fs");
 const path = require("path");
 
@@ -717,5 +718,40 @@ exports.getPatientsByDoc = async (req, res) => {
   } catch (error) {
     console.error("Error fetching patients:", error);
     res.status(500).json({ message: "Error fetching patients" });
+  }
+};
+
+// The bookable slots of one doctor's day: { date, slots: [{ time, available }] }.
+// `ignore` frees an appointment's own slot, for rescheduling it.
+const sendDaySlots = async (res, doctorId, date, ignore) => {
+  if (!mongoose.Types.ObjectId.isValid(doctorId)) {
+    return res.status(400).send({ error: "Invalid doctor ID" });
+  }
+  if (!parseDayKey(date)) {
+    return res.status(400).send({ error: "Invalid date" });
+  }
+  const doctor = await Doctor.findById(doctorId, "availableSlots appointments");
+  if (!doctor) return res.status(404).send({ error: "Doctor not found" });
+  return res.status(200).send({
+    date,
+    slots: daySlots(doctor, date, { ignoreAppointmentId: ignore }),
+  });
+};
+
+exports.getDoctorDaySlots = async (req, res) => {
+  try {
+    return await sendDaySlots(res, req.params.doctorId, req.query.date, req.query.ignore);
+  } catch (error) {
+    console.error("Error loading slots:", error);
+    return res.status(500).send({ error: "Internal Server Error" });
+  }
+};
+
+exports.getOwnDaySlots = async (req, res) => {
+  try {
+    return await sendDaySlots(res, req.user.id, req.query.date, req.query.ignore);
+  } catch (error) {
+    console.error("Error loading slots:", error);
+    return res.status(500).send({ error: "Internal Server Error" });
   }
 };
