@@ -3,7 +3,6 @@ const path = require("path");
 const mongoose = require("mongoose");
 const h = require("./helpers");
 const { resetDemo, DEMO_DOCTOR_EMAIL } = require("../demo/seed");
-const { signToken } = require("../middleware/auth");
 
 const PNG = Buffer.from("not really a png, but labelled as one");
 const filesColl = () => mongoose.connection.db.collection("files.files");
@@ -60,7 +59,11 @@ test("replacing an old disk photo deletes the disk file", async () => {
 test("the demo reset deletes demo doctors' photos", async () => {
   await resetDemo();
   const demo = await mongoose.model("Doctor").findOne({ email: DEMO_DOCTOR_EMAIL });
-  await uploadAs(signToken(demo._id, "doctor", "1h"), demo._id).expect(200);
+  await require("../config/fileStore").saveFile(PNG, {
+    filename: "x",
+    contentType: "image/png",
+    ownerId: String(demo._id),
+  });
   expect(await filesColl().countDocuments({ "metadata.ownerId": String(demo._id) })).toBe(1);
   await resetDemo();
   expect(await filesColl().countDocuments()).toBe(0);

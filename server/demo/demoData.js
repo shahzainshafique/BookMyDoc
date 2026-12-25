@@ -37,6 +37,11 @@ const PATIENTS = [
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Demo accounts keep the same ids across resets, so a visitor's sign-in
+// stays valid after the nightly reset.
+const demoId = (prefix, i) =>
+  new mongoose.Types.ObjectId(prefix + i.toString(16).padStart(16, "0"));
 const randomPassword = () => crypto.randomBytes(24).toString("hex");
 
 // Builds the demo doctors and patients, with appointments dated around
@@ -44,8 +49,8 @@ const randomPassword = () => crypto.randomBytes(24).toString("hex");
 const buildDemoData = (now) => {
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
 
-  const doctors = DOCTORS.map(({ days, ...d }) => ({
-    _id: new mongoose.Types.ObjectId(),
+  const doctors = DOCTORS.map(({ days, ...d }, i) => ({
+    _id: demoId("de3000d0", i),
     ...d,
     email: d.email || `${d.firstname}.${d.lastname}@demo.bookmydoc.dev`.toLowerCase(),
     password: randomPassword(),
@@ -56,7 +61,7 @@ const buildDemoData = (now) => {
   }));
 
   const patients = PATIENTS.map((p, i) => ({
-    _id: new mongoose.Types.ObjectId(),
+    _id: demoId("de3000fa", i),
     ...p,
     email: p.email || `${p.firstname}.${p.lastname}@demo.bookmydoc.dev`.toLowerCase(),
     phonenumber: `0300${String(1000000 + i * 734251).slice(0, 7)}`,

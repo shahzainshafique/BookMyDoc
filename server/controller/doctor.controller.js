@@ -83,6 +83,10 @@ exports.updateDoctorProfile = async (req, res) => {
     if (!doctor) {
       return res.status(404).json({ message: "Doctor not found." });
     }
+    // The demo doctor is shared by every visitor, so its profile is fixed.
+    if (doctor.isDemo) {
+      return res.status(403).send({ error: "Profile changes are turned off in the demo." });
+    }
 
     let newFileId = null;
     if (req.file) {
@@ -639,9 +643,12 @@ exports.createDocAppointment = async (req, res) => {
 // password or appointments for the patient.
 exports.createPatient = async (req, res) => {
   try {
+    // Walk-ins added by the demo doctor are demo data, removed by the reset.
+    const fromDemo = Boolean(await Doctor.exists({ _id: req.user.id, isDemo: true }));
     const patient = new Patient({
       ...pick(req.body, ["firstname", "lastname", "phonenumber", "email"]),
       isGuest: true,
+      isDemo: fromDemo,
     });
     await patient.save();
     return res.status(200).send(patient);
