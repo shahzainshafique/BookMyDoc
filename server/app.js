@@ -36,6 +36,7 @@ app.use("/api/patient", require("./routes/patient.route"));
 app.use("/api/admin", require("./routes/admin.route"));
 app.use("/api/otp", require("./routes/otp.route"));
 app.use("/api/demo", require("./routes/demo.route"));
+app.use("/api/files", require("./routes/file.route"));
 
 // Unknown routes and wrong HTTP methods.
 app.use((req, res) => res.status(404).send({ error: "Not found" }));

@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Doctor = require("../models/Doctors.model");
 const Patient = require("../models/Patients.model");
+const { deleteFilesByOwner } = require("../config/fileStore");
 const { buildDemoData, DEMO_DOCTOR_EMAIL, DEMO_PATIENT_EMAIL } = require("./demoData");
 
 // Replaces all demo accounts with fresh ones dated around `now`. Accounts
@@ -8,6 +9,7 @@ const { buildDemoData, DEMO_DOCTOR_EMAIL, DEMO_PATIENT_EMAIL } = require("./demo
 // a deleted demo account are removed, so nothing points at a missing record.
 const resetDemo = async ({ now = new Date() } = {}) => {
   const data = buildDemoData(now);
+  let oldDoctorIds = [];
   const session = await mongoose.startSession();
   try {
     await session.withTransaction(async () => {
@@ -16,6 +18,7 @@ const resetDemo = async ({ now = new Date() } = {}) => {
         Patient.find({ isDemo: true }, "_id").session(session),
       ]);
       const doctorIds = oldDoctors.map((d) => d._id);
+      oldDoctorIds = doctorIds;
       const patientIds = oldPatients.map((p) => p._id);
 
       await Doctor.deleteMany({ isDemo: true }, { session });
@@ -41,6 +44,8 @@ const resetDemo = async ({ now = new Date() } = {}) => {
   } finally {
     await session.endSession();
   }
+  // GridFS deletes can't join the transaction; a leftover file is harmless.
+  await deleteFilesByOwner(oldDoctorIds);
 
   return {
     doctors: data.doctors.length,
