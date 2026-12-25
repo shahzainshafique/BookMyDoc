@@ -5,7 +5,7 @@ const Patient = require("../models/Patients.model");
 const { v4: uuidv4 } = require("uuid");
 const { signToken } = require("../middleware/auth");
 const { saveFile, deleteFile } = require("../config/fileStore");
-const { parseDayKey, daySlots } = require("../lib/schedule");
+const { parseDayKey, daySlots, validateHours } = require("../lib/schedule");
 const { slotProblem } = require("../lib/bookingCheck");
 const fs = require("fs");
 const path = require("path");
@@ -55,6 +55,19 @@ const resolveDoctorId = (req, res) => {
 };
 module.exports.upload = upload;
 
+// Working hours arrive as an array (JSON signup) or a JSON string (the
+// profile form is multipart). Returns { slots } or { error }.
+const readHours = (value) => {
+  if (typeof value === "string") {
+    try {
+      value = JSON.parse(value);
+    } catch (e) {
+      return { error: "Working hours must be a list of days" };
+    }
+  }
+  return validateHours(value);
+};
+
 // Deletes a doctor's previous photo, whether it is in the database
 // ("api/files/<id>") or, for older accounts, on disk ("uploads/<name>").
 const deleteOldImage = async (profileImage) => {
@@ -79,6 +92,11 @@ exports.updateDoctorProfile = async (req, res) => {
     "availableSlots",
   ]);
   try {
+    if (updateData.availableSlots !== undefined) {
+      const hours = readHours(updateData.availableSlots);
+      if (hours.error) return res.status(400).send({ error: hours.error });
+      updateData.availableSlots = hours.slots;
+    }
     // Find the doctor to get the existing profile image
     const doctor = await Doctor.findById(doctorId);
 
@@ -119,6 +137,11 @@ exports.updateDoctorProfile = async (req, res) => {
 
 exports.createDoctor = async (req, res) => {
   try {
+    if (req.body && req.body.availableSlots !== undefined) {
+      const hours = readHours(req.body.availableSlots);
+      if (hours.error) return res.status(400).send({ error: hours.error });
+      req.body.availableSlots = hours.slots;
+    }
     const doctor = new Doctor(
       pick(req.body, [
         "firstname",
