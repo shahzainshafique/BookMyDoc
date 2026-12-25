@@ -1,3 +1,4 @@
+const { notifyAppointment } = require("../lib/notifyAppointment");
 const { default: mongoose } = require("mongoose");
 const multer = require("multer");
 const Doctor = require("../models/Doctors.model");
@@ -441,6 +442,7 @@ exports.cancelAppointment = async (req, res) => {
     await session.commitTransaction();
     session.endSession();
 
+    notifyAppointment("cancelled", { doctorId, patientId, appointmentId, actor: "doctor" });
     return res.status(200).json({
       message: "Appointment cancelled successfully",
     });
@@ -541,6 +543,13 @@ exports.rescheduleAppointment = async (req, res) => {
       await session.commitTransaction();
       session.endSession();
 
+      notifyAppointment("rescheduled", {
+        doctorId,
+        patientId,
+        appointmentId: target.appointmentId,
+        actor: "doctor",
+        previous: { appointmentDate: target.appointmentDate, appointmentTime: target.appointmentTime },
+      });
       return res
         .status(200)
         .send({ message: "Appointment rescheduled successfully" });
@@ -623,6 +632,7 @@ exports.createDocAppointment = async (req, res) => {
       await session.commitTransaction();
       session.endSession();
 
+      notifyAppointment("booked", { doctorId, patientId, appointmentId, actor: "doctor" });
       return res.status(201).send({
         message: "Appointment booked successfully",
         appointment: {

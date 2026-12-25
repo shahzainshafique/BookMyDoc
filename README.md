@@ -28,9 +28,9 @@ Fill in `server/.env`:
 | `PORT` | yes | Port the API listens on. The client expects `9000`. |
 | `MONGODB_URI` | yes | MongoDB connection string (replica set). |
 | `JWT_SECRET` | yes | Long random string for signing logins, e.g. `openssl rand -hex 32`. The server won't start without it. |
-| `CLIENT_ORIGIN` | in production | Comma-separated front-end URLs allowed by CORS. If unset, any origin is allowed outside production. |
+| `CLIENT_ORIGIN` | in production | Comma-separated front-end URLs allowed by CORS. If unset, any origin is allowed outside production. The first one is also the link in appointment emails. |
 | `ADMIN_SETUP_KEY` | to create the first admin | Send it as the `X-Admin-Setup-Key` header to `POST /api/admin/signup`. Remove it afterwards. |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | in production | Mail server for verification codes. Outside production, codes are printed in the server log when these are unset. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | in production | Mail server for verification codes and appointment emails. Outside production, emails are printed in the server log when these are unset. |
 
 ```bash
 npm install
@@ -112,6 +112,10 @@ GitHub Actions (`.github/workflows/ci.yml`) runs all of these on every pull requ
 - **Admins** exist on the server only (no admin screens yet).
 
 Logins return a token that carries the account's role; every protected route checks both the token and the role, and doctors and patients can only act on their own data.
+
+## Appointment emails
+
+Booking, cancelling or moving an appointment emails both the patient and the doctor, worded by who made the change; a move gives the old and the new time. Walk-ins with no email address and demo accounts get no email: the server logs a line for each one instead. Emails go out after the change is saved, so a mail server problem never fails or undoes a booking.
 
 ## Project layout
 

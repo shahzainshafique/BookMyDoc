@@ -1,5 +1,5 @@
 const crypto = require("crypto");
-const nodemailer = require("nodemailer");
+const mailer = require("../lib/mailer");
 
 const OTP = require("../models/Otp.model");
 const Doctor = require("../models/Doctors.model");
@@ -21,32 +21,13 @@ const hashOtp = (otp) =>
 const normalizeEmail = (email) =>
   typeof email === "string" ? email.trim().toLowerCase() : "";
 
-const sendOtpEmail = async (email, otp) => {
-  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM } = process.env;
-  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
-    if (process.env.NODE_ENV !== "production") {
-      console.log(`[dev] OTP for ${email}: ${otp}`);
-      return;
-    }
-    throw new Error("Email delivery is not configured");
-  }
-
-  const port = Number(SMTP_PORT) || 587;
-  const transporter = nodemailer.createTransport({
-    host: SMTP_HOST,
-    port,
-    secure: port === 465,
-    auth: { user: SMTP_USER, pass: SMTP_PASS },
-  });
-
-  await transporter.sendMail({
-    from: SMTP_FROM || SMTP_USER,
+const sendOtpEmail = (email, otp) =>
+  mailer.send({
     to: email,
     subject: "Your BookMyDoc verification code",
     text: `Your BookMyDoc verification code is ${otp}. It expires in 5 minutes.`,
     html: `<p>Your BookMyDoc verification code is <b>${otp}</b>.</p><p>It expires in 5 minutes.</p>`,
   });
-};
 
 exports.requestOtp = async (req, res) => {
   const email = normalizeEmail(req.body.email);
