@@ -50,25 +50,25 @@ const SlotPicker = ({ loadSlots, value, onChange, initialDate, refreshKey = 0 })
 
   return (
     <div className="space-y-3" data-testid="slot-picker">
-      <label className="block text-sm font-medium text-gray-900">
+      <label className="block text-sm font-semibold text-forest">
         Date
         <input
           type="date"
           min={today}
           value={date}
           onChange={(e) => onChange({ date: e.target.value, time: "" })}
-          className="mt-1 block w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg p-2.5"
+          className="mt-1.5 block w-full h-12 px-4 rounded-2xl bg-sage-50 ring-1 ring-inset ring-sage-300 text-forest text-[15px] focus:outline-none focus:ring-2 focus:ring-forest"
           data-testid="slot-date"
         />
       </label>
 
       {date && (
         <div>
-          <p className="mb-2 text-sm font-medium text-gray-900">Time</p>
-          {status === "loading" && <p className="text-sm text-gray-500">Loading times...</p>}
-          {status === "error" && <p className="text-sm text-red-600">{error}</p>}
+          <p className="mb-2 text-sm font-semibold text-forest">Time</p>
+          {status === "loading" && <p className="text-sm text-forest-400">Loading times…</p>}
+          {status === "error" && <p className="text-sm text-coral-600" role="alert">{error}</p>}
           {status === "ready" && visible.length === 0 && (
-            <p className="text-sm text-gray-500" data-testid="no-slots">
+            <p className="text-sm text-forest-400" data-testid="no-slots">
               No open times on this day. Try another date.
             </p>
           )}
@@ -85,12 +85,12 @@ const SlotPicker = ({ loadSlots, value, onChange, initialDate, refreshKey = 0 })
                     aria-pressed={selected}
                     title={slot.available ? "" : "Already booked"}
                     data-testid={`slot-${slot.time}`}
-                    className={`rounded-md border px-2 py-1.5 text-sm transition ${
+                    className={`h-10 rounded-full text-sm font-medium tabular-nums transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral ${
                       selected
-                        ? "bg-blue-600 border-blue-600 text-white"
+                        ? "bg-forest text-white"
                         : slot.available
-                        ? "bg-white border-gray-300 text-gray-800 hover:border-blue-500"
-                        : "bg-gray-100 border-gray-200 text-gray-400 line-through cursor-not-allowed"
+                        ? "bg-white text-forest ring-1 ring-inset ring-sage-300 hover:ring-forest"
+                        : "bg-sage-50 text-forest-300 line-through cursor-not-allowed"
                     }`}
                   >
                     {slot.time}

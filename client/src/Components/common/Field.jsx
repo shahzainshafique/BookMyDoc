@@ -16,7 +16,7 @@ const Field = ({
     <div className="w-full">
       <label
         htmlFor={name}
-        className="block mb-2 text-sm font-medium text-gray-900 light:text-white"
+        className="block mb-1.5 text-sm font-semibold text-forest"
       >
         {label}
       </label>
@@ -27,7 +27,7 @@ const Field = ({
           disabled={disabled}
           {...(register ? register(regVal) : {})}
           id={name}
-          className="bg-gray-50 border border-gray-300 text-gray-900 sm:text-sm rounded-lg focus:ring-primary-600 focus:border-primary-600 block w-full p-2.5 light:bg-gray-700 light:border-gray-600 light:placeholder-gray-400 light:text-white light:focus:ring-blue-500 light:focus:border-blue-500"
+          className="block w-full h-12 px-4 rounded-2xl bg-sage-50 ring-1 ring-inset ring-sage-300 text-forest text-[15px] placeholder:text-forest-300 focus:outline-none focus:ring-2 focus:ring-forest disabled:opacity-60"
           {...props}
         >
           <option value="">Select {label}</option>
@@ -47,14 +47,14 @@ const Field = ({
           disabled={disabled}
           {...(register ? register(regVal) : {})}
           id={name}
-          className="bg-gray-50 border border-gray-300 text-gray-900 sm:text-sm rounded-lg focus:ring-primary-600 focus:border-primary-600 block w-full p-2.5 light:bg-gray-700 light:border-gray-600 light:placeholder-gray-400 light:text-white light:focus:ring-blue-500 light:focus:border-blue-500"
+          className="block w-full h-12 px-4 rounded-2xl bg-sage-50 ring-1 ring-inset ring-sage-300 text-forest text-[15px] placeholder:text-forest-300 focus:outline-none focus:ring-2 focus:ring-forest disabled:opacity-60"
           placeholder={placeholder}
           {...props}
         />
       )}
       
       {regVal && errors[regVal] && (
-        <p className="text-xs italic text-red-500">{errors[regVal].message}</p>
+        <p className="mt-1 text-xs text-coral-600">{errors[regVal].message}</p>
       )}
     </div>
   );

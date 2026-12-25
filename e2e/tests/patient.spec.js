@@ -116,3 +116,30 @@ test("booking a time someone else just took explains why", async ({ page, reques
   await expect(page.getByText("That time is already booked")).toBeVisible();
   await expect(page.getByTestId(`slot-${time}`)).toBeDisabled();
 });
+
+test("specialty chips narrow the list of doctors", async ({ page }) => {
+  await signInAsDemoPatient(page);
+  const doctors = page.getByRole("region", { name: "Doctors" }).getByRole("listitem");
+  await expect(doctors.first()).toBeVisible();
+  const all = await doctors.count();
+
+  const chips = page.getByRole("group", { name: "Specialties" }).getByRole("button", { pressed: false });
+  const specialty = (await chips.first().textContent()).trim();
+  await chips.first().click();
+  await expect(page.getByRole("button", { name: specialty, pressed: true })).toBeVisible();
+  const narrowed = await doctors.count();
+  expect(narrowed).toBeLessThan(all);
+  for (const card of await doctors.all()) await expect(card).toContainText(specialty);
+
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  await expect(doctors).toHaveCount(all);
+});
+
+test("the next visit shows at the top of Find a doctor", async ({ page }) => {
+  await signInAsDemoPatient(page);
+  const next = page.getByTestId("next-visit");
+  await expect(next).toContainText(/Dr\. \w+ \w+/);
+  await expect(next).toContainText(/at \d{2}:\d{2}/);
+  await next.getByRole("link", { name: "See all visits" }).click();
+  await page.waitForURL("**/patient/appointments");
+});
