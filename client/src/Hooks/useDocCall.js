@@ -34,7 +34,7 @@ const useDocCall = () => {
       } catch (error) {
         return {
           appointments: [],
-          error: error?.response?.data?.error || "Couldn't load appointments",
+          error: error?.response?.data?.error || error?.response?.data?.message || "Couldn't load appointments",
         };
       }
     };
@@ -48,7 +48,7 @@ const useDocCall = () => {
       } catch (error) {
         return {
           appointments: [],
-          error: error?.response?.data?.error || "Couldn't load appointments",
+          error: error?.response?.data?.error || error?.response?.data?.message || "Couldn't load appointments",
         };
       }
     };

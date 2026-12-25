@@ -76,3 +76,13 @@ describe("week helpers", () => {
     expect(nextUp(list, 900)).toBeNull();
   });
 });
+
+describe("bad times", () => {
+  test("hour range ignores missing or broken times", () => {
+    expect(hourRange([{ dayOfWeek: "Monday", startTime: "09:00", endTime: "17:00" }], [undefined, "oops"])).toEqual([9, 17]);
+  });
+
+  test("the next patient skips visits without a time", () => {
+    expect(nextUp([{ appointmentStatus: "pending" }, { appointmentTime: "11:00", appointmentStatus: "pending" }], 600)?.appointmentTime).toBe("11:00");
+  });
+});

@@ -109,7 +109,7 @@ const Statistics = () => {
         {tiles.map((t) => (
           <div key={t.label} className={`rounded-[28px] p-6 min-h-[150px] flex flex-col justify-between ${t.tone}`}>
             <span className={`text-sm ${t.sub}`}>{t.label}</span>
-            <span className="font-display text-[52px] font-bold tracking-[-0.05em] leading-[0.95]" data-testid={`total-${t.label.toLowerCase()}`}>
+            <span className="font-display text-[40px] sm:text-[52px] font-bold tracking-[-0.05em] leading-[0.95]" data-testid={`total-${t.label.toLowerCase()}`}>
               {appointments ? t.value : "…"}
             </span>
             <span className={`text-[13px] ${t.sub}`}>{t.note}</span>
@@ -148,7 +148,7 @@ const Statistics = () => {
         <Panel title="Busiest days" note="All visits by weekday">
           <BarChart
             data={weekdays}
-            highlight={weekdays.indexOf(busiest)}
+            highlight={busiest.value ? weekdays.indexOf(busiest) : -1}
             height={180}
             label="Visits by weekday"
             showValues

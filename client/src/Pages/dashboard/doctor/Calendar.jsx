@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { RxChevronLeft, RxChevronRight } from "react-icons/rx";
 import DoctorShell from "../../../Components/dashboard/doctor/workspace/DoctorShell";
 import Avatar from "../../../Components/dashboard/doctor/workspace/Avatar";
@@ -6,9 +6,9 @@ import Modal from "../../../Components/common/Modal";
 import StatusChip from "../../../Components/dashboard/doctor/workspace/StatusChip";
 import useAppointmentActions from "../../../Components/dashboard/doctor/workspace/useAppointmentActions";
 import useNow from "../../../Components/dashboard/doctor/workspace/useNow";
-import { longDay, patientName, weekLabel } from "../../../Components/dashboard/doctor/workspace/format";
+import { STATUS_LABEL, longDay, patientName, weekLabel } from "../../../Components/dashboard/doctor/workspace/format";
 import useDocCall from "../../../Hooks/useDocCall";
-import { addDays, dayKeyOf, hourRange, minutesOf, startOfWeek, statusKind, weekDays } from "../../../Helpers/week";
+import { addDays, dayKeyOf, hourRange, isTime, minutesOf, startOfWeek, statusKind, weekDays } from "../../../Helpers/week";
 
 const HOUR_PX = 72;
 const SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -41,13 +41,19 @@ const Calendar = () => {
   const [open, setOpen] = useState(null);
   const days = weekDays(weekStart);
 
+  // Only the latest request may fill the grid, so a slow answer for a week
+  // the doctor already left can't replace the week on screen.
+  const latest = useRef(0);
   const load = useCallback(async () => {
+    const request = ++latest.current;
     const res = await getAppointmentsBetween(weekStart, addDays(weekStart, 6));
+    if (request !== latest.current) return;
     setLoadError(res.error || "");
     setAppointments(res.appointments);
   }, [getAppointmentsBetween, weekStart]);
 
   useEffect(() => {
+    setAppointments(null);
     load();
   }, [load]);
 
@@ -182,13 +188,14 @@ const Calendar = () => {
                     className={`relative rounded-2xl ${day === today ? "bg-sage-50" : ""}`}
                     style={{ height: gridHeight }}
                   >
-                    {layoutDay(dayList).map(({ appointment: a, index, of }) => {
+                    {layoutDay(dayList.filter((a) => isTime(a.appointmentTime))).map(({ appointment: a, index, of }) => {
                       const kind = statusKind(a.appointmentStatus);
                       return (
                         <button
                           key={a.appointmentId || a._id}
                           type="button"
                           onClick={() => setOpen(a)}
+                          aria-label={`${patientName(a)}, ${a.appointmentTime}, ${STATUS_LABEL[kind]}`}
                           data-testid="calendar-event"
                           data-kind={kind}
                           className={`absolute rounded-xl px-2 flex items-center gap-2 text-left overflow-hidden transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-coral ${EVENT[kind]}`}
@@ -258,7 +265,10 @@ const Calendar = () => {
                 </>
               )}
             </dl>
-            {statusKind(open.appointmentStatus) === "booked" && (
+            {statusKind(open.appointmentStatus) === "booked" && !open.patient && (
+              <p className="text-sm text-forest-400">This patient&apos;s record is gone, so the visit can&apos;t be changed.</p>
+            )}
+            {statusKind(open.appointmentStatus) === "booked" && open.patient && (
               <div className="flex gap-2">
                 <button
                   type="button"

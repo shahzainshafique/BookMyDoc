@@ -50,3 +50,7 @@ describe("doctor statistics", () => {
     ]);
   });
 });
+
+test("busiest hours leave out visits without a time", () => {
+  expect(busiestHours([{ appointmentDate: "2026-12-21T00:00:00.000Z", appointmentStatus: "completed" }])).toEqual([]);
+});

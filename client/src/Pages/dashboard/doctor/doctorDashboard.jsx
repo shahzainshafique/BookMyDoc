@@ -186,7 +186,7 @@ const DoctorDashboard = () => {
                   <span className="text-[13px] text-forest-400">{a.appointmentLocation || "Clinic"}</span>
                 </span>
                 <StatusChip kind={kind} />
-                {kind === "booked" && (
+                {kind === "booked" && a.patient && (
                   <span className="flex gap-2">
                     <button
                       type="button"

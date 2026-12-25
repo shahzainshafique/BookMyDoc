@@ -35,6 +35,8 @@ test("a doctor cancels a visit from the week calendar", async ({ page }) => {
 
   await expect(booked).toHaveCount(before - 1);
   await expect(page.locator('[data-testid="calendar-event"][data-kind="cancelled"]').filter({ hasText: name })).toHaveCount(1);
+  // The status is in the event's name, not only its colour.
+  await expect(page.getByRole("button", { name: new RegExp(`^${name}, \\d{2}:\\d{2}, Cancelled$`) })).toHaveCount(1);
 });
 
 test("the calendar moves between weeks", async ({ page }) => {

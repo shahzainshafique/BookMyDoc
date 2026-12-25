@@ -23,7 +23,7 @@ const BarChart = ({ data, highlight = -1, height = 120, unit = "visits", label, 
               onMouseLeave={() => setActive(-1)}
               onFocus={() => setActive(i)}
               onBlur={() => setActive(-1)}
-              className="relative flex-1 h-full flex items-end outline-none group"
+              className="relative flex-1 h-full flex items-end rounded-lg outline-none group focus-visible:ring-2 focus-visible:ring-forest focus-visible:ring-offset-2"
             >
               {showValues && !on && (
                 <span

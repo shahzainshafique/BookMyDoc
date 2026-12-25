@@ -1,4 +1,4 @@
-import { addDays, dayKeyOf, minutesOf, startOfWeek, statusKind } from "./week";
+import { addDays, dayKeyOf, isTime, minutesOf, startOfWeek, statusKind } from "./week";
 
 const LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const visits = (appointments) =>
@@ -34,7 +34,7 @@ export const statusBreakdown = (appointments) => {
 // Visits by the hour they start in, in clock order, hours without visits left out.
 export const busiestHours = (appointments) => {
   const counts = {};
-  for (const a of visits(appointments)) {
+  for (const a of visits(appointments).filter((v) => isTime(v.appointmentTime))) {
     const hour = Math.floor(minutesOf(a.appointmentTime) / 60);
     counts[hour] = (counts[hour] || 0) + 1;
   }
