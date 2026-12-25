@@ -1,0 +1,11 @@
+{
+  "name": "bookmydoc-e2e",
+  "private": true,
+  "description": "Browser tests: Playwright against the real API in demo mode on an in-memory MongoDB.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}
