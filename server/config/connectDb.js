@@ -1,4 +1,5 @@
 const mongoose = require("mongoose");
+const { fixIndexes } = require("./fixIndexes");
 
 exports.connectDb = async () => {
   const uri = process.env.MONGODB_URI;
@@ -7,5 +8,15 @@ exports.connectDb = async () => {
     console.log("MongoDB Database connected successfully!");
   } catch (error) {
     console.log("MongoDB connection failure!", error);
+    return;
+  }
+
+  try {
+    const fixed = await fixIndexes();
+    if (fixed.length) {
+      console.log(`Updated database indexes: ${fixed.join(", ")}`);
+    }
+  } catch (error) {
+    console.error("Could not update database indexes:", error);
   }
 };
