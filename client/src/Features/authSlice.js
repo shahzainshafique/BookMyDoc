@@ -30,7 +30,9 @@ const authSlice = createSlice({
       if (payload?.doctor) {
         state.currentUser = payload.doctor.email;
         state.doctorName = `${payload.doctor.firstname} ${payload.doctor.lastname}`;
-        state.doctorProfileImage = url + "/" + payload.doctor.profileImage;
+        state.doctorProfileImage = payload.doctor.profileImage
+          ? `${url}/${payload.doctor.profileImage}`
+          : "";
         state.doctorId = payload.doctor._id;
       }
       if (payload?.patient) {
@@ -56,6 +58,15 @@ const authSlice = createSlice({
       state.error = false;
       state.userType = action?.payload?.userType;
     },
+    // Keeps the header's name and photo in step after a profile save.
+    doctorProfileUpdated: (state, action) => {
+      const doctor = action?.payload;
+      if (!doctor) return;
+      state.doctorName = `${doctor.firstname} ${doctor.lastname}`;
+      state.doctorProfileImage = doctor.profileImage
+        ? `${url}/${doctor.profileImage}`
+        : "";
+    },
     fetchFail: (state) => {
       state.loading = false;
       state.error = true;
@@ -69,6 +80,7 @@ export const {
     loginSuccess,
     logoutSuccess,
     registerSuccess,
+    doctorProfileUpdated,
     fetchFail,
   },
 } = authSlice;

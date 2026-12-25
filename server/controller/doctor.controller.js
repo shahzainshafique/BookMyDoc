@@ -240,59 +240,101 @@ exports.getTotalAppointments = async (req, res) => {
   }
 };
 
+// "YYYY-MM-DD" for a stored appointment date. Dates are saved from the
+// client's date picker as UTC midnight, so the UTC day is the booked day.
+const toDayKey = (date) => new Date(date).toISOString().split("T")[0];
+
+const isDayKey = (value) =>
+  typeof value === "string" &&
+  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  !isNaN(new Date(value).getTime());
+
+// Lists the doctor's appointments, optionally only those on ?date=YYYY-MM-DD,
+// ordered by date and time.
 exports.fetchDoctorAppointments = async (req, res) => {
   try {
     const doctorId = resolveDoctorId(req, res);
     if (!doctorId) return;
     const { date } = req.query;
-    if (!doctorId) {
-      return res.status(400).send({ message: "Doctor ID is required!" });
+
+    if (date !== undefined && !isDayKey(date)) {
+      return res.status(400).send({ message: "Invalid date format" });
     }
-    const query = {
-      _id: new mongoose.Types.ObjectId(doctorId),
-    };
 
-    if (date) {
-      // Parse the date string into a Date object
-      const appointmentDate = new Date(date);
-
-      if (isNaN(appointmentDate.getTime())) {
-        return res.status(400).send({ message: "Invalid date format" });
-      }
-
-      // Get the start and end of the given day (in UTC)
-      const startOfDay = new Date(appointmentDate.setUTCHours(0, 0, 0, 0));
-      const endOfDay = new Date(appointmentDate.setUTCHours(23, 59, 59, 999));
-
-      // Add to query: appointments with appointmentDate between start and end of day
-      query["appointments.appointmentDate"] = {
-        $gte: startOfDay,
-        $lte: endOfDay,
-      };
-    }
-    const doctor = await Doctor.findOne(query).populate(
-      "appointments.patient",
-      "firstname lastname phonenumber email isGuest"
-    );
+    const doctor = await Doctor.findById(doctorId)
+      .select("appointments")
+      .populate(
+        "appointments.patient",
+        "firstname lastname phonenumber email isGuest"
+      );
     if (!doctor) {
       return res.status(404).send({ error: "Doctor not found." });
     }
 
-    // Filter the appointments based on status and optionally date
-    const filteredAppointments = doctor.appointments.filter((appointment) => {
-      if (
-        date &&
-        appointment.appointmentDate.toDateString() !==
-          new Date(date).toDateString()
-      ) {
-        return false;
-      }
-      return true;
-    });
+    const appointments = doctor.appointments
+      .filter((appointment) => !date || toDayKey(appointment.appointmentDate) === date)
+      .sort(
+        (a, b) =>
+          toDayKey(a.appointmentDate).localeCompare(toDayKey(b.appointmentDate)) ||
+          String(a.appointmentTime).localeCompare(String(b.appointmentTime))
+      );
 
-    return res.status(200).send({ appointments: filteredAppointments });
+    return res.status(200).send({ appointments });
   } catch (error) {
     console.log(error);
+    return res.status(500).send({ error: "Internal Server Error" });
+  }
+};
+
+// The logged-in doctor's own profile.
+exports.getDoctorProfile = async (req, res) => {
+  try {
+    const doctor = await Doctor.findById(req.user.id).select(
+      "firstname lastname email specialization profileImage availableSlots"
+    );
+    if (!doctor) {
+      return res.status(404).send({ error: "Doctor not found." });
+    }
+    return res.status(200).send({ doctor });
+  } catch (error) {
+    console.error("Error fetching doctor profile:", error);
+    return res.status(500).send({ error: "Internal Server Error" });
+  }
+};
+
+// Dashboard numbers for the logged-in doctor. ?date=YYYY-MM-DD is the
+// doctor's "today" (their local date); it defaults to the server's UTC date.
+exports.getDoctorStats = async (req, res) => {
+  try {
+    const { date } = req.query;
+    if (date !== undefined && !isDayKey(date)) {
+      return res.status(400).send({ message: "Invalid date format" });
+    }
+    const today = date || toDayKey(new Date());
+
+    const doctor = await Doctor.findById(req.user.id).select("appointments");
+    if (!doctor) {
+      return res.status(404).send({ error: "Doctor not found." });
+    }
+
+    const active = doctor.appointments.filter(
+      (a) => a.appointmentStatus !== "cancelled"
+    );
+    const patients = new Set(
+      active.filter((a) => a.patient).map((a) => a.patient.toString())
+    );
+
+    return res.status(200).send({
+      patients: patients.size,
+      today: active.filter((a) => toDayKey(a.appointmentDate) === today).length,
+      upcoming: active.filter(
+        (a) =>
+          toDayKey(a.appointmentDate) > today && a.appointmentStatus !== "completed"
+      ).length,
+      completed: active.filter((a) => a.appointmentStatus === "completed").length,
+    });
+  } catch (error) {
+    console.error("Error fetching doctor stats:", error);
     return res.status(500).send({ error: "Internal Server Error" });
   }
 };

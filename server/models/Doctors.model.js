@@ -48,7 +48,6 @@ const doctorSchema = mongoose.Schema({
       appointmentId: {
         type: String,
         required: true, // Ensures every appointment has a unique identifier
-        unique: true,   // Enforces uniqueness for this identifier
       },
       patient: {
         type: mongoose.Schema.Types.ObjectId,
@@ -113,6 +112,17 @@ doctorSchema.methods.comparePassword = function (candidatePassword, cb) {
     cb(null, isMatch);
   });
 };
+// Appointment ids are unique across doctors. The index only covers doctors
+// that have appointments: a plain unique index counts every doctor with no
+// appointments as the same missing value, so only one such doctor could exist.
+doctorSchema.index(
+  { "appointments.appointmentId": 1 },
+  {
+    unique: true,
+    partialFilterExpression: { "appointments.appointmentId": { $exists: true } },
+  }
+);
+
 // Never send the password hash back in API responses.
 doctorSchema.set("toJSON", {
   transform: (doc, ret) => {

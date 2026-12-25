@@ -6,6 +6,22 @@ const DocHeader = () => {
   const dropdownRef = useRef(null);
   const docName = useSelector((state) => state.auth.doctorName);
   const doctorImage = useSelector((state) => state.auth.doctorProfileImage);
+  const [imageFailed, setImageFailed] = useState(false);
+  // Sessions saved before this fix may hold ".../undefined" for doctors
+  // without a photo.
+  const hasImage =
+    !!doctorImage && !doctorImage.endsWith("/undefined") && !imageFailed;
+  const initials = (docName || "")
+    .split(" ")
+    .filter(Boolean)
+    .map((part) => part.charAt(0))
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [doctorImage]);
   // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -66,11 +82,18 @@ const DocHeader = () => {
             className="flex items-center cursor-pointer"
             onClick={() => setIsDropdownOpen(!isDropdownOpen)}
           >
-            <img
-              className="h-10 w-10 rounded-full mr-2"
-              src={doctorImage}
-              alt=""
-            />
+            {hasImage ? (
+              <img
+                className="h-10 w-10 rounded-full mr-2 object-cover"
+                src={doctorImage}
+                alt=""
+                onError={() => setImageFailed(true)}
+              />
+            ) : (
+              <div className="h-10 w-10 rounded-full mr-2 bg-blue-100 text-blue-700 flex items-center justify-center text-sm font-semibold">
+                {initials || "?"}
+              </div>
+            )}
             <h4 className="text-center font-semibold">Dr. {docName}</h4>
           </div>
 
