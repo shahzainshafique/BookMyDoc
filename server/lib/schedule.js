@@ -33,6 +33,8 @@ const dayKeyOf = (date) => new Date(date).toISOString().slice(0, 10);
 // Checks a week of hours: one range per day, on the half hour, start < end.
 const validateHours = (input) => {
   if (!Array.isArray(input)) return { error: "Working hours must be a list of days" };
+  // An empty list would read as "never set" and open the default weekdays.
+  if (input.length === 0) return { error: "Pick at least one working day" };
   const seen = new Set();
   const slots = [];
   for (const entry of input) {
@@ -88,7 +90,9 @@ const daySlots = (doctor, dayKey, { ignoreAppointmentId } = {}) => {
 const checkBookable = (doctor, dayKey, time, { now = new Date(), ignoreAppointmentId } = {}) => {
   const date = parseDayKey(dayKey);
   if (!date || typeof time !== "string" || !TIME_RE.test(time)) return MESSAGES.invalid;
-  if (dayKey < dayKeyOf(now)) return MESSAGES.past;
+  // Visitors' calendar days run up to a day behind UTC (west of Greenwich),
+  // so "today" for them can be the server's yesterday.
+  if (dayKey < dayKeyOf(new Date(new Date(now).getTime() - 86400000))) return MESSAGES.past;
   const slot = daySlots(doctor, dayKey, { ignoreAppointmentId }).find((s) => s.time === time);
   if (!slot) return MESSAGES.hours;
   if (!slot.available) return MESSAGES.taken;

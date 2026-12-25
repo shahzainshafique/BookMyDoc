@@ -119,3 +119,65 @@ describe("doctor booking and rescheduling", () => {
     expect(appt.appointmentTime).toBe("13:00");
   });
 });
+
+describe("review fixes", () => {
+  const addGuest = async (token, firstname) =>
+    (await h.api().post("/api/doctor/appointments/create-patient").set("Authorization", token)
+      .send({ firstname, lastname: "G", phonenumber: "03001112222" }).expect(200)).body;
+  const create = (token, patientId, time) =>
+    h.api().post("/api/doctor/appointments/create").set("Authorization", token)
+      .send({ patientId, appointmentDate: nextMonday(), appointmentTime: time, appointmentLocation: "Clinic" });
+
+  // A cancelled 10:00 and a live 10:00 on the same day, for different patients.
+  const cancelledThenRebooked = async () => {
+    const { doc } = await setup();
+    const a = await addGuest(doc.token, "Ann");
+    const b = await addGuest(doc.token, "Ben");
+    await create(doc.token, a._id, "10:00").expect(201);
+    const Patient = mongoose.model("Patient");
+    await Doctor().updateOne({ _id: doc.doctor._id }, { $set: { "appointments.0.appointmentStatus": "cancelled" } });
+    await Patient.updateOne({ _id: a._id }, { $set: { "appointments.0.appointmentStatus": "cancelled" } });
+    await create(doc.token, b._id, "10:00").expect(201);
+    const live = (await Doctor().findById(doc.doctor._id)).appointments.find((x) => x.appointmentStatus !== "cancelled");
+    return { doc, a, b, live, Patient };
+  };
+
+  const expectMovedOnlyB = async ({ doc, a, b, Patient }, newTime) => {
+    const d = await Doctor().findById(doc.doctor._id);
+    expect(d.appointments.find((x) => x.patient.equals(a._id)).appointmentStatus).toBe("cancelled");
+    expect(d.appointments.find((x) => x.patient.equals(b._id)).appointmentTime).toBe(newTime);
+    expect((await Patient.findById(b._id)).appointments[0].appointmentTime).toBe(newTime);
+    expect((await Patient.findById(a._id)).appointments[0].appointmentStatus).toBe("cancelled");
+  };
+
+  test("doctor reschedule by appointment id moves the live appointment, not the cancelled one", async () => {
+    const ctx = await cancelledThenRebooked();
+    await h.api().post("/api/doctor/update-appointment").set("Authorization", ctx.doc.token).send({
+      appointmentId: ctx.live.appointmentId, patientId: ctx.b._id,
+      oldAppointmentDate: `${nextMonday()}T00:00:00.000Z`, oldAppointmentTime: "10:00",
+      newAppointmentDate: nextMonday(), newAppointmentTime: "10:00",
+    }).expect(200);
+    await h.api().post("/api/doctor/update-appointment").set("Authorization", ctx.doc.token).send({
+      appointmentId: ctx.live.appointmentId, patientId: ctx.b._id,
+      oldAppointmentDate: `${nextMonday()}T00:00:00.000Z`, oldAppointmentTime: "10:00",
+      newAppointmentDate: nextMonday(), newAppointmentTime: "14:00",
+    }).expect(200);
+    await expectMovedOnlyB(ctx, "14:00");
+  });
+
+  test("doctor reschedule by date and time skips cancelled appointments", async () => {
+    const ctx = await cancelledThenRebooked();
+    await h.api().post("/api/doctor/update-appointment").set("Authorization", ctx.doc.token).send({
+      patientId: ctx.b._id,
+      oldAppointmentDate: nextMonday(), oldAppointmentTime: "10:00",
+      newAppointmentDate: nextMonday(), newAppointmentTime: "15:00",
+    }).expect(200);
+    await expectMovedOnlyB(ctx, "15:00");
+  });
+
+  test("an empty week of hours is refused", async () => {
+    const { token, doctor } = await h.signUpAndLoginDoctor();
+    await h.api().post(`/api/doctor/update-doctor-profile/${doctor._id}`).set("Authorization", token)
+      .field("availableSlots", "[]").expect(400);
+  });
+});

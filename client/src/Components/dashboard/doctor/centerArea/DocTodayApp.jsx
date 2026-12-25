@@ -109,6 +109,7 @@ const DocTodayApp = () => {
     if (!selectedAppointment || !slot.time) return;
 
     const rescheduleRes = await rescheduleAppointment({
+      appointmentId: selectedAppointment.appointmentId,
       patientId: selectedAppointment.patient._id,
       doctorId: doctorId,
       oldAppointmentDate: selectedAppointment.appointmentDate,
@@ -143,7 +144,8 @@ const DocTodayApp = () => {
     time: appointment.appointmentTime || "N/A",
     location: appointment.appointmentLocation || "N/A",
     status: getStatusLabel(appointment.appointmentStatus),
-    button: () => (
+    button: () =>
+      ["cancelled", "completed"].includes(appointment.appointmentStatus) ? null : (
       <div className="space-x-2">
         <button
           className="bg-gray-200 text-gray-600 px-2 py-1 rounded"

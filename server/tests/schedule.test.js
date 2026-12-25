@@ -63,6 +63,12 @@ describe("checkBookable", () => {
   test("allows a free slot", () => expect(check("2027-03-08", "10:30")).toBeNull());
   test("rejects outside hours", () => expect(check("2027-03-08", "08:30")).toBe("Pick a time within the doctor's working hours"));
   test("rejects a non-working day", () => expect(check("2027-03-14", "10:00")).toBe("Pick a time within the doctor's working hours"));
+  test("allows today for someone west of UTC whose day is behind the server's", () => {
+    // 01:00 UTC on Mar 9 is still Mar 8 in UTC-8.
+    const lateNow = new Date("2027-03-09T01:00:00Z");
+    expect(checkBookable(doctor, "2027-03-08", "10:30", { now: lateNow })).toBeNull();
+    expect(checkBookable(doctor, "2027-03-07", "10:30", { now: lateNow })).toBe("That date has already passed");
+  });
   test("rejects the past", () => expect(check("2027-03-05", "10:00")).toBe("That date has already passed"));
   test("rejects a taken slot", () => expect(check("2027-03-08", "10:00")).toBe("That time is already booked"));
   test("allows rescheduling into its own slot", () => expect(check("2027-03-08", "10:00", { ignoreAppointmentId: "a1" })).toBeNull());
@@ -82,6 +88,7 @@ describe("validateHours", () => {
   });
   test.each([
     ["not an array", "Mon"],
+    ["an empty week", []],
     ["end before start", [{ dayOfWeek: "Monday", startTime: "17:00", endTime: "09:00" }]],
     ["equal times", [{ dayOfWeek: "Monday", startTime: "09:00", endTime: "09:00" }]],
     ["duplicate day", [{ dayOfWeek: "Monday", startTime: "09:00", endTime: "12:00" }, { dayOfWeek: "Monday", startTime: "13:00", endTime: "17:00" }]],

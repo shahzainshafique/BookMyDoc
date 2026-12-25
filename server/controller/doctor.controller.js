@@ -476,6 +476,7 @@ exports.rescheduleAppointment = async (req, res) => {
     const doctorId = resolveDoctorId(req, res);
     if (!doctorId) return;
     const {
+      appointmentId,
       patientId,
       oldAppointmentDate,
       oldAppointmentTime,
@@ -483,74 +484,80 @@ exports.rescheduleAppointment = async (req, res) => {
       newAppointmentTime,
     } = req.body;
 
-    // The dashboard sends the old date as stored (a full UTC timestamp).
-    const oldDay =
-      typeof oldAppointmentDate === "string" && !Number.isNaN(new Date(oldAppointmentDate).getTime())
-        ? new Date(oldAppointmentDate).toISOString().slice(0, 10)
-        : null;
-    if (!mongoose.Types.ObjectId.isValid(patientId) || !parseDayKey(oldDay)) {
-      return res.status(400).send({ error: "Invalid date or time" });
+    if (!mongoose.Types.ObjectId.isValid(patientId)) {
+      return res.status(400).send({ error: "Invalid patient ID" });
     }
-    // The new time must be an open slot; the appointment's own slot counts as open.
+    // Identify the appointment by its id when given; otherwise by its old
+    // date and time. Cancelled or completed ones are never moved, so a
+    // cancelled slot that was booked again can't be picked up by mistake.
+    const open = { appointmentStatus: { $nin: ["cancelled", "completed"] } };
+    let which;
+    if (typeof appointmentId === "string" && appointmentId) {
+      which = { appointmentId, ...open };
+    } else {
+      // The dashboard sends the old date as stored (a full UTC timestamp).
+      const oldDay =
+        typeof oldAppointmentDate === "string" && !Number.isNaN(new Date(oldAppointmentDate).getTime())
+          ? new Date(oldAppointmentDate).toISOString().slice(0, 10)
+          : null;
+      if (!parseDayKey(oldDay) || typeof oldAppointmentTime !== "string") {
+        return res.status(400).send({ error: "Invalid date or time" });
+      }
+      which = { appointmentDate: new Date(`${oldDay}T00:00:00Z`), appointmentTime: oldAppointmentTime, ...open };
+    }
+
     const current = await Doctor.findOne(
-      { _id: doctorId },
-      { appointments: { $elemMatch: { appointmentDate: new Date(oldAppointmentDate), appointmentTime: oldAppointmentTime } } }
+      { _id: doctorId, appointments: { $elemMatch: { ...which, patient: new mongoose.Types.ObjectId(patientId) } } },
+      { "appointments.$": 1 }
     );
-    const ignoreAppointmentId = current && current.appointments[0] && current.appointments[0].appointmentId;
-    const problem = await slotProblem(doctorId, newAppointmentDate, newAppointmentTime, { ignoreAppointmentId });
+    if (!current) {
+      return res.status(404).send({ message: "Appointment not found for the doctor" });
+    }
+    const target = current.appointments[0];
+
+    // The new time must be an open slot; the appointment's own slot counts as open.
+    const problem = await slotProblem(doctorId, newAppointmentDate, newAppointmentTime, {
+      ignoreAppointmentId: target.appointmentId,
+    });
     if (problem) return res.status(problem.status).send({ error: problem.error });
 
+    const changes = {
+      "appointments.$.appointmentDate": new Date(newAppointmentDate),
+      "appointments.$.appointmentTime": newAppointmentTime,
+      "appointments.$.appointmentStatus": "rescheduled",
+    };
     const session = await mongoose.startSession();
     session.startTransaction();
+    const notFound = async (message) => {
+      await session.abortTransaction();
+      session.endSession();
+      return res.status(404).send({ message });
+    };
     try {
       const patientUpdate = await Patient.findOneAndUpdate(
         {
           _id: new mongoose.Types.ObjectId(patientId),
-          "appointments.doctor": new mongoose.Types.ObjectId(doctorId),
-          "appointments.appointmentDate": new Date(oldAppointmentDate),
-          "appointments.appointmentTime": oldAppointmentTime,
+          appointments: { $elemMatch: { appointmentId: target.appointmentId } },
         },
-        {
-          $set: {
-            "appointments.$.appointmentDate": new Date(newAppointmentDate),
-            "appointments.$.appointmentTime": newAppointmentTime,
-            "appointments.$.appointmentStatus": "rescheduled",
-          },
-        },
+        { $set: changes },
         { session, new: true }
       );
-      if (!patientUpdate) {
-        return res
-          .status(404)
-          .send({ message: "Appointment not found for the patient" });
-      }
+      if (!patientUpdate) return notFound("Appointment not found for the patient");
 
       const doctorUpdate = await Doctor.findOneAndUpdate(
         {
           _id: new mongoose.Types.ObjectId(doctorId),
-          "appointments.appointmentDate": new Date(oldAppointmentDate),
-          "appointments.appointmentTime": oldAppointmentTime,
+          appointments: { $elemMatch: { appointmentId: target.appointmentId } },
         },
-        {
-          $set: {
-            "appointments.$.appointmentDate": new Date(newAppointmentDate),
-            "appointments.$.appointmentTime": newAppointmentTime,
-            "appointments.$.appointmentStatus": "rescheduled",
-          },
-        },
+        { $set: changes },
         { session, new: true }
       );
-
-      if (!doctorUpdate) {
-        return res
-          .status(404)
-          .send({ message: "Appointment not found for the doctor" });
-      }
+      if (!doctorUpdate) return notFound("Appointment not found for the doctor");
 
       await session.commitTransaction();
+      session.endSession();
 
       return res
-
         .status(200)
         .send({ message: "Appointment rescheduled successfully" });
     } catch (error) {
