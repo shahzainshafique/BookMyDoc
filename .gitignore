@@ -30,3 +30,6 @@ dist-ssr
 # Uploaded profile images (created at runtime)
 server/uploads/*
 !server/uploads/.gitkeep
+
+# Local benchguard timings: they only mean something on the machine that made them
+benchguard.baseline.json
