@@ -4,8 +4,7 @@ import { toast } from "react-toastify";
 
 // Components
 import Field from "../../../Components/common/Field";
-import DocHeader from "../../../Components/dashboard/doctor/common/DocHeader";
-import DocSidebar from "../../../Components/dashboard/doctor/common/DocSidebar";
+import DoctorShell from "../../../Components/dashboard/doctor/workspace/DoctorShell";
 import useDocCall from "../../../Hooks/useDocCall";
 import { doctorProfileUpdated } from "../../../Features/authSlice";
 
@@ -138,11 +137,9 @@ const Profile = () => {
   const initials = `${formData.firstname.charAt(0)}${formData.lastname.charAt(0)}`.toUpperCase();
 
   return (
-    <>
-      <DocHeader />
-      <div className="h-screen flex">
-        <DocSidebar />
-        <div className="flex flex-col bg-gray-100 rounded-3xl m-5 p-5 space-y-7 w-3/5">
+    <DoctorShell>
+      <div className="flex">
+        <div className="flex flex-col bg-white rounded-[28px] p-5 sm:p-6 space-y-7 w-full max-w-3xl">
           <div className="flex flex-col space-y-4">
             <h1 className="font-semibold text-2xl">Profile</h1>
             {loadError ? (
@@ -160,13 +157,13 @@ const Profile = () => {
                   {imagePreview ? (
                     <img src={imagePreview} alt="Profile" className="h-20 w-20 rounded-full object-cover" />
                   ) : (
-                    <div className="h-20 w-20 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-2xl font-semibold">
+                    <div className="h-20 w-20 rounded-full bg-sage text-forest flex items-center justify-center text-2xl font-semibold">
                       {initials || "?"}
                     </div>
                   )}
                   <label
                     htmlFor="fileInput"
-                    className="bg-blue-500 text-white px-2 py-1 rounded cursor-pointer"
+                    className="h-10 px-4 inline-flex items-center rounded-full bg-forest text-white text-sm font-semibold cursor-pointer hover:bg-forest-800"
                   >
                     Change Image
                   </label>
@@ -220,14 +217,14 @@ const Profile = () => {
                     type="button"
                     onClick={handleDiscard}
                     disabled={!hasChanges || saving}
-                    className="bg-gray-200 text-gray-700 px-3 py-1 rounded disabled:opacity-50"
+                    className="h-11 px-5 rounded-full bg-sage-100 text-forest text-sm font-semibold disabled:opacity-50"
                   >
                     Discard changes
                   </button>
                   <button
                     type="submit"
                     disabled={!hasChanges || !isValid || saving}
-                    className="bg-green-500 text-white px-3 py-1 rounded disabled:opacity-50"
+                    className="h-11 px-5 rounded-full bg-coral text-white text-sm font-semibold hover:bg-coral-600 disabled:opacity-50"
                   >
                     {saving ? "Saving…" : "Save"}
                   </button>
@@ -237,7 +234,7 @@ const Profile = () => {
           </div>
         </div>
       </div>
-    </>
+    </DoctorShell>
   );
 };
 

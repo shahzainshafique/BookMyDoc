@@ -18,7 +18,7 @@ const Modal = ({ isOpen, onClose, title, children }) => {
   if (!isOpen) return null;
   return (
     <div
-      className="fixed inset-0 z-50 bg-black bg-opacity-50 flex justify-center items-center p-4"
+      className="fixed inset-0 z-50 bg-forest/40 backdrop-blur-[2px] flex justify-center items-center p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -27,17 +27,17 @@ const Modal = ({ isOpen, onClose, title, children }) => {
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
-        className="bg-white p-6 rounded-lg w-full max-w-md max-h-[90vh] overflow-y-auto flex justify-center flex-col"
+        className="bg-white p-6 sm:p-7 rounded-[28px] w-full max-w-md max-h-[90vh] overflow-y-auto flex justify-center flex-col shadow-[0_24px_60px_-20px_rgba(16,36,29,0.35)]"
       >
         {title && (
-          <h2 id={titleId} className="text-xl font-bold mb-4">
+          <h2 id={titleId} className="text-xl font-semibold tracking-tight mb-3">
             {title}
           </h2>
         )}
         {children}
         <button
           type="button"
-          className="mt-4 bg-gray-300 hover:bg-gray-400 text-black font-bold py-2 px-4 rounded"
+          className="mt-3 h-11 px-5 rounded-full bg-sage-100 hover:bg-sage text-forest text-sm font-semibold"
           onClick={onClose}
         >
           Close
