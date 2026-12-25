@@ -26,3 +26,7 @@ dist-ssr
 # Environment files
 .env
 !.env.example
+
+# Uploaded profile images (created at runtime)
+server/uploads/*
+!server/uploads/.gitkeep

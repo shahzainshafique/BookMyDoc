@@ -10,6 +10,7 @@ import {
 import { setCookie } from "../Helpers/cookies";
 import { useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
+import { toast } from "react-toastify";
 
 const url = import.meta.env.VITE_BACKEND_URL;
 
@@ -25,7 +26,7 @@ const useAuthCall = () => {
         console.log(data);
         if (!data.error) {
           dispatch(registerSuccess(data));
-          navigate("/doctor");
+          navigate("/otp");
         }
       } catch (error) {
         alert(error.response.data.error);
@@ -46,9 +47,17 @@ const useAuthCall = () => {
         }
         return data;
       } catch (error) {
-        console.log(error);
-        alert(error.response.data.error);
+        const body = error?.response?.data;
         dispatch(fetchFail());
+        // Unverified doctors go to the code screen instead of an error.
+        if (body?.needsVerification) {
+          dispatch(registerSuccess({ email: body.email }));
+          toast.info("Please verify your email to continue.", { position: "top-center" });
+          navigate("/otp");
+          return body;
+        }
+        toast.error(body?.error || "Login failed", { position: "top-center" });
+        return { error: body?.error || "Login failed" };
       }
     };
     const regPatient = async (userData) => {
@@ -86,31 +95,26 @@ const useAuthCall = () => {
     };
 
     const reqOTP = async (userData) => {
-      console.log(userData);
-      dispatch(fetchStart());
       try {
         const { data } = await axios.post(`${url}/api/otp/request-otp`, userData);
-        console.log(data);
         return data;
       } catch (error) {
-        console.log("eer", error);
-        alert(error.response.data.error);
-        dispatch(fetchFail());
+        return { error: error?.response?.data?.error || "Couldn't send the code" };
       }
     };
 
     const verifyOtp = async (otpData) => {
       try {
         console.log(otpData);
-        const { data } = await axios.post(
-          `${url}/api/otp/verify-otp`,
-          otpData
-        );
-        console.log(data);
-        alert(data.message);
+        await axios.post(`${url}/api/otp/verify-otp`, otpData);
+        toast.success("Email verified. You can log in now.", { position: "top-center" });
+        navigate("/logindoc");
+        return true;
       } catch (error) {
-        console.log("eer", error);
-        alert(error.response.data.error);
+        toast.error(error?.response?.data?.error || "Verification failed", {
+          position: "top-center",
+        });
+        return false;
       }
     };
     return {

@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const OTP = require("../models/Otp.model");
+const Doctor = require("../models/Doctors.model");
 const h = require("./helpers");
 
 beforeAll(h.startDb);
@@ -7,6 +8,15 @@ afterEach(h.clearDb);
 afterAll(h.stopDb);
 beforeEach(h.quietConsole);
 afterEach(() => jest.restoreAllMocks());
+
+// Codes are sent only to doctors waiting for verification.
+beforeEach(() =>
+  h
+    .api()
+    .post("/api/doctor/signup")
+    .send(h.doctorData({ email: "doc@example.com" }))
+    .expect(200)
+);
 
 const requestOtp = (body = {}) =>
   h.api().post("/api/otp/request-otp").send({ email: "Doc@Example.com", userType: "doctor", ...body });
@@ -96,5 +106,68 @@ describe("verifying a code", () => {
 
   test("an unknown email is a 400", async () => {
     await verifyOtp("1234", "nobody@example.com").expect(400);
+  });
+});
+
+describe("doctor email verification", () => {
+  const login = () =>
+    h.api().post("/api/doctor/login").send({ email: "doc@example.com", password: "Secret123!" });
+
+  test("a new doctor cannot log in before verifying", async () => {
+    const res = await login().expect(403);
+    expect(res.body).toMatchObject({ needsVerification: true, email: "doc@example.com" });
+    expect(res.body.token).toBeUndefined();
+  });
+
+  test("a wrong password is still a 401, not a verification prompt", async () => {
+    await h
+      .api()
+      .post("/api/doctor/login")
+      .send({ email: "doc@example.com", password: "wrong" })
+      .expect(401);
+  });
+
+  test("verifying the code lets the doctor log in", async () => {
+    nextCode(2468);
+    await requestOtp().expect(200);
+    await verifyOtp("2468").expect(200);
+    expect((await Doctor.findOne({ email: "doc@example.com" })).isVerified).toBe(true);
+    const res = await login().expect(200);
+    expect(res.body.token).toBeDefined();
+  });
+
+  test("a wrong code leaves the doctor unverified", async () => {
+    nextCode(2468);
+    await requestOtp().expect(200);
+    await verifyOtp("1111").expect(401);
+    await login().expect(403);
+  });
+
+  test("accounts from before verification existed can still log in", async () => {
+    await Doctor.collection.insertOne({
+      ...h.doctorData({ email: "legacy@example.com" }),
+      password: (await Doctor.findOne({ email: "doc@example.com" })).password,
+    });
+    await h
+      .api()
+      .post("/api/doctor/login")
+      .send({ email: "legacy@example.com", password: "Secret123!" })
+      .expect(200);
+  });
+
+  test("no code is sent for verified or unknown doctors, with the same reply", async () => {
+    await Doctor.updateOne({ email: "doc@example.com" }, { isVerified: true });
+    const verified = await requestOtp().expect(200);
+    const unknown = await requestOtp({ email: "nobody@example.com" }).expect(200);
+    expect(verified.body).toEqual(unknown.body);
+    expect(await OTP.countDocuments()).toBe(0);
+  });
+
+  test("a patient code does not verify a doctor with the same email", async () => {
+    await Doctor.updateOne({ email: "doc@example.com" }, { isVerified: false });
+    nextCode(1357);
+    await requestOtp({ userType: "patient" }).expect(200);
+    await verifyOtp("1357").expect(200);
+    await login().expect(403);
   });
 });

@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const nodemailer = require("nodemailer");
 
 const OTP = require("../models/Otp.model");
+const Doctor = require("../models/Doctors.model");
 
 const OTP_LENGTH = 4; // the client's OTP screen has 4 inputs
 const MAX_ATTEMPTS = 5;
@@ -54,6 +55,16 @@ exports.requestOtp = async (req, res) => {
     return res.status(400).send({ error: "A valid email and user type are required" });
   }
   try {
+    // Doctors get codes only while their account waits for verification.
+    // The reply is the same either way, so it does not reveal which emails
+    // have accounts.
+    if (userType === "doctor") {
+      const pending = await Doctor.exists({ email, isVerified: false });
+      if (!pending) {
+        return res.status(200).send({ message: "OTP sent successfully" });
+      }
+    }
+
     const recent = await OTP.findOne({ email }).sort({ createdAt: -1 });
     if (recent && Date.now() - recent.createdAt.getTime() < RESEND_COOLDOWN_MS) {
       return res
@@ -102,6 +113,9 @@ exports.verifyOtp = async (req, res) => {
 
     // A code can only be used once.
     await OTP.deleteMany({ email });
+    if (otpFound.userType === "doctor") {
+      await Doctor.updateOne({ email }, { $set: { isVerified: true } });
+    }
     return res.status(200).send({ message: "OTP Verified successfully!" });
   } catch (error) {
     console.error("Error verifying OTP:", error);

@@ -16,6 +16,12 @@ const doctorSchema = mongoose.Schema({
     unique: true,
     lowercase: true,
   },
+  // false until the doctor confirms their email with a code. Accounts
+  // created before verification existed have no value and count as verified,
+  // so there is deliberately no default.
+  isVerified: {
+    type: Boolean,
+  },
   profileImage:{
     type: String,
   },

@@ -133,6 +133,7 @@ exports.createDoctor = async (req, res) => {
         "availableSlots",
       ])
     );
+    doctor.isVerified = false;
     await doctor.save();
     return res.status(200).send(doctor);
   } catch (error) {
@@ -156,6 +157,13 @@ exports.loginDoctor = async (req, res) => {
     doctor.comparePassword(String(req.body.password || ""), (err, isMatch) => {
       if (err || !isMatch) {
         return res.status(401).send({ error: "Invalid email or password!" });
+      }
+      if (doctor.isVerified === false) {
+        return res.status(403).send({
+          error: "Please verify your email before logging in.",
+          needsVerification: true,
+          email: doctor.email,
+        });
       }
       const token = signToken(doctor._id, "doctor", "1d");
       return res
