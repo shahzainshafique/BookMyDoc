@@ -57,3 +57,34 @@ test("statistics show the doctor's totals and charts", async ({ page }) => {
   await expect(page.getByRole("list", { name: "Visits per week, last 8 weeks" }).getByRole("listitem")).toHaveCount(8);
   await expect(page.getByRole("list", { name: "Visits by weekday" }).getByRole("listitem")).toHaveCount(7);
 });
+
+test("a doctor adds a walk-in and books them", async ({ page }) => {
+  await signInAsDemoDoctor(page);
+  await page.getByRole("link", { name: "New appointment" }).click();
+  await page.waitForURL("**/addappointment");
+
+  // No patient chosen yet.
+  await page.getByRole("button", { name: /^Book/ }).click();
+  await expect(page.getByText("Choose a patient, or add a walk-in")).toBeVisible();
+
+  await page.getByRole("button", { name: "Add a walk-in" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a walk-in patient" });
+  await dialog.getByLabel("First name").fill("Walt");
+  await dialog.getByLabel("Last name").fill("Inn");
+  await dialog.getByLabel("Phone").fill("03001112233");
+  await dialog.getByRole("button", { name: "Add patient" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText("Walt Inn")).toBeVisible();
+
+  // Tomorrow's first open time.
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  const pad = (n) => String(n).padStart(2, "0");
+  await page.getByTestId("slot-date").fill(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
+  const open = page.locator('button[data-testid^="slot-"]:not([disabled])').first();
+  await expect(open).toBeVisible();
+  const time = (await open.textContent()).trim();
+  await open.click();
+  await page.getByRole("button", { name: `Book for ${time}` }).click();
+  await expect(page.getByText(`Booked Walt Inn at ${time}.`)).toBeVisible();
+});

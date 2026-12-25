@@ -19,32 +19,28 @@ const useAuthCall = () => {
   const dispatch = useDispatch();
   return useMemo(() => {
 
+    // Every call below returns the server's data, or { error } with a message
+    // the form can show. None of them pop up alerts of their own.
     const regDoctor = async (userData) => {
       dispatch(fetchStart());
       try {
         const { data } = await axios.post(`${url}/api/doctor/signup`, userData);
-        console.log(data);
-        if (!data.error) {
-          dispatch(registerSuccess(data));
-          navigate("/otp");
-        }
+        dispatch(registerSuccess(data));
+        navigate("/otp");
+        return data;
       } catch (error) {
-        alert(error.response.data.error);
         dispatch(fetchFail());
-        console.log(error);
+        return { error: error?.response?.data?.error || "Couldn't create your account. Try again." };
       }
     };
     const loginDoctor = async (userData) => {
       dispatch(fetchStart());
       try {
         const { data } = await axios.post(`${url}/api/doctor/login`, userData);
-        console.log(data);
-        if (!data.error) {
-          dispatch(loginSuccess(data));
-          setCookie("authToken", data.token, data.expiresIn);
-          setCookie("userType", data.userType, data.expiresIn);
-          navigate("/docdash");
-        }
+        dispatch(loginSuccess(data));
+        setCookie("authToken", data.token, data.expiresIn);
+        setCookie("userType", data.userType, data.expiresIn);
+        navigate("/docdash");
         return data;
       } catch (error) {
         const body = error?.response?.data;
@@ -56,41 +52,32 @@ const useAuthCall = () => {
           navigate("/otp");
           return body;
         }
-        toast.error(body?.error || "Login failed", { position: "top-center" });
-        return { error: body?.error || "Login failed" };
+        return { error: body?.error || "Couldn't sign you in. Try again." };
       }
     };
     const regPatient = async (userData) => {
       dispatch(fetchStart());
       try {
         const { data } = await axios.post(`${url}/api/patient/signup`, userData);
-        console.log(data);
-        if (!data.error) {
-          dispatch(registerSuccess(data));
-        }
+        dispatch(registerSuccess(data));
         return data;
       } catch (error) {
-        console.log(error);
         dispatch(fetchFail());
-        return { error: error?.response?.data?.error || "Signup failed" };
+        return { error: error?.response?.data?.error || "Couldn't create your account. Try again." };
       }
     };
     const loginPatient = async (userData) => {
       dispatch(fetchStart());
       try {
         const { data } = await axios.post(`${url}/api/patient/login`, userData);
-        console.log(data);
-        if (!data.error) {
-          dispatch(loginSuccess(data));
-          setCookie("authToken", data.token, data.expiresIn);
-          setCookie("userType", data.userType, data.expiresIn);
-          navigate("/patientdash");
-        }
+        dispatch(loginSuccess(data));
+        setCookie("authToken", data.token, data.expiresIn);
+        setCookie("userType", data.userType, data.expiresIn);
+        navigate("/patientdash");
         return data;
       } catch (error) {
-        console.log(error);
-        alert(error.response.data.error);
         dispatch(fetchFail());
+        return { error: error?.response?.data?.error || "Couldn't sign you in. Try again." };
       }
     };
 
@@ -105,7 +92,6 @@ const useAuthCall = () => {
 
     const verifyOtp = async (otpData) => {
       try {
-        console.log(otpData);
         await axios.post(`${url}/api/otp/verify-otp`, otpData);
         toast.success("Email verified. You can log in now.", { position: "top-center" });
         navigate("/logindoc");

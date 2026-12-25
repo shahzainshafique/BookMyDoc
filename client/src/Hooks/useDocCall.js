@@ -108,30 +108,24 @@ const useDocCall = () => {
     const addPatient = async (userData) => {
       try {
         const { data } = await axios.post(`${url}/api/doctor/appointments/create-patient`, userData, {
-          headers: {
-            Authorization: token,
-          },
+          headers: { Authorization: token },
         });
-        console.log(data);
         return data;
       } catch (error) {
-        alert(error.response.data.error);
-        console.log(error);
+        return { error: error?.response?.data?.error || "Couldn't add the patient" };
       }
     };
+    // The doctor's patients, or [] when they can't be loaded.
     const getPatients = async (doctorId) => {
       try {
         const { data } = await axios.get(`${url}/api/doctor/get-all-patients/${doctorId}`, {
-          headers: {
-            Authorization: token,
-          },
+          headers: { Authorization: token },
         });
-        console.log(data);
-        return data;
+        return Array.isArray(data) ? data : data?.patients || [];
       } catch (error) {
-        console.log(error);
+        return [];
       }
-    }
+    };
     const updateDoctor = async (docData) => {
       try {
         console.log("doctorId", doctorId);

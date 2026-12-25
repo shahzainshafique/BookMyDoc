@@ -1,15 +1,18 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
+import { useForm } from "react-hook-form";
+import { yupResolver } from "@hookform/resolvers/yup";
 import { toast } from "react-toastify";
 
-// Components
 import Field from "../../../Components/common/Field";
+import WorkingHoursEditor from "../../../Components/common/WorkingHoursEditor";
 import DoctorShell from "../../../Components/dashboard/doctor/workspace/DoctorShell";
+import FormAlert from "../../../Components/auth/FormAlert";
 import useDocCall from "../../../Hooks/useDocCall";
 import { doctorProfileUpdated } from "../../../Features/authSlice";
-
-import WorkingHoursEditor from "../../../Components/common/WorkingHoursEditor";
 import { hoursOrDefault, hoursProblem } from "../../../Helpers/hours";
+import { profileSchema } from "../../../Helpers/forms";
+import { initialsOf } from "../../../Components/dashboard/doctor/workspace/format";
 
 const url = import.meta.env.VITE_BACKEND_URL;
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
@@ -18,36 +21,68 @@ const IMAGE_TYPES = ["image/jpeg", "image/png"];
 const imageUrl = (profileImage) => (profileImage ? `${url}/${profileImage}` : "");
 
 // Drops Mongo's _id so saved hours compare equal to edited ones.
-const plainHours = (slots) =>
-  slots.map(({ dayOfWeek, startTime, endTime }) => ({ dayOfWeek, startTime, endTime }));
+const plainHours = (slots) => slots.map(({ dayOfWeek, startTime, endTime }) => ({ dayOfWeek, startTime, endTime }));
+
+// A picked image: its file and a preview URL, freed when replaced or on leaving.
+const useImagePick = () => {
+  const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState("");
+
+  useEffect(() => {
+    if (!preview.startsWith("blob:")) return undefined;
+    return () => URL.revokeObjectURL(preview);
+  }, [preview]);
+
+  const pick = (picked) => {
+    if (!IMAGE_TYPES.includes(picked.type)) return "Choose a JPEG or PNG image.";
+    if (picked.size > MAX_IMAGE_BYTES) return "Images must be 2 MB or smaller.";
+    setFile(picked);
+    setPreview(URL.createObjectURL(picked));
+    return null;
+  };
+
+  const resetTo = useCallback((saved) => {
+    setFile(null);
+    setPreview(saved);
+  }, []);
+
+  return { file, preview, pick, resetTo };
+};
 
 const Profile = () => {
   const dispatch = useDispatch();
   const { getProfile, updateDoctor } = useDocCall();
-
   const [profile, setProfile] = useState(null);
-  const [formData, setFormData] = useState({
-    firstname: "",
-    lastname: "",
-    specialization: "",
-  });
-  const [hours, setHours] = useState([]);
-  const [selectedFile, setSelectedFile] = useState(null);
-  const [imagePreview, setImagePreview] = useState("");
   const [loadError, setLoadError] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [hours, setHours] = useState([]);
+  const image = useImagePick();
 
-  const applyProfile = (doctor) => {
-    setProfile(doctor);
-    setFormData({
-      firstname: doctor.firstname || "",
-      lastname: doctor.lastname || "",
-      specialization: doctor.specialization || "",
-    });
-    setHours(plainHours(hoursOrDefault(doctor.availableSlots)));
-    setImagePreview(imageUrl(doctor.profileImage));
-    setSelectedFile(null);
-  };
+  const {
+    register,
+    handleSubmit,
+    reset,
+    watch,
+    setError,
+    formState: { errors, isDirty, isSubmitting },
+  } = useForm({
+    resolver: yupResolver(profileSchema),
+    defaultValues: { firstname: "", lastname: "", specialization: "" },
+  });
+
+  const { resetTo } = image;
+  const applyProfile = useCallback(
+    (doctor) => {
+      setProfile(doctor);
+      reset({
+        firstname: doctor.firstname || "",
+        lastname: doctor.lastname || "",
+        specialization: doctor.specialization || "",
+      });
+      setHours(plainHours(hoursOrDefault(doctor.availableSlots)));
+      resetTo(imageUrl(doctor.profileImage));
+    },
+    [reset, resetTo]
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -55,185 +90,103 @@ const Profile = () => {
       .then((doctor) => {
         if (!cancelled) applyProfile(doctor);
       })
-      .catch((error) => {
-        console.error("Error loading profile:", error);
+      .catch(() => {
         if (!cancelled) setLoadError(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [getProfile]);
+  }, [getProfile, applyProfile]);
 
-  // Free the temporary preview URL when it is replaced or the page closes.
-  useEffect(() => {
-    if (!imagePreview.startsWith("blob:")) return undefined;
-    return () => URL.revokeObjectURL(imagePreview);
-  }, [imagePreview]);
+  const hoursChanged =
+    !!profile && JSON.stringify(hours) !== JSON.stringify(plainHours(hoursOrDefault(profile.availableSlots)));
+  const hasChanges = isDirty || hoursChanged || !!image.file;
 
-  const handleImageChange = (e) => {
-    const file = e.target.files[0];
-    e.target.value = "";
-    if (!file) return;
-    if (!IMAGE_TYPES.includes(file.type)) {
-      toast.error("Please choose a JPEG or PNG image.", { position: "top-center" });
-      return;
-    }
-    if (file.size > MAX_IMAGE_BYTES) {
-      toast.error("Images must be 2 MB or smaller.", { position: "top-center" });
-      return;
-    }
-    setSelectedFile(file);
-    setImagePreview(URL.createObjectURL(file));
-  };
-
-  const handleFieldChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-  };
-
-  const trimmed = {
-    firstname: formData.firstname.trim(),
-    lastname: formData.lastname.trim(),
-    specialization: formData.specialization.trim(),
-  };
-  const hasChanges =
-    !!profile &&
-    (!!selectedFile ||
-      trimmed.firstname !== profile.firstname ||
-      trimmed.lastname !== profile.lastname ||
-      trimmed.specialization !== profile.specialization ||
-      JSON.stringify(hours) !== JSON.stringify(plainHours(hoursOrDefault(profile.availableSlots))));
-  const isValid =
-    trimmed.firstname && trimmed.lastname && trimmed.specialization && !hoursProblem(hours);
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!hasChanges || !isValid || saving) return;
-
+  const onSubmit = async (values) => {
+    if (hoursProblem(hours)) return;
     const payload = new FormData();
-    Object.entries(trimmed).forEach(([key, value]) => payload.append(key, value));
+    Object.entries(values).forEach(([key, value]) => payload.append(key, value.trim()));
     payload.append("availableSlots", JSON.stringify(hours));
-    if (selectedFile) payload.append("image", selectedFile);
-
-    setSaving(true);
+    if (image.file) payload.append("image", image.file);
     try {
       const { doctor } = await updateDoctor(payload);
       applyProfile(doctor);
       dispatch(doctorProfileUpdated(doctor));
-      toast.success("Profile saved!", { position: "top-center", autoClose: 1500 });
+      toast.success("Profile saved.", { position: "top-center", autoClose: 1500 });
     } catch (error) {
-      toast.error(error?.response?.data?.error || "Couldn't save your profile.", {
-        position: "top-center",
-      });
-    } finally {
-      setSaving(false);
+      setError("root.server", { message: error?.response?.data?.error || "Couldn't save your profile. Try again." });
     }
   };
 
-  const handleDiscard = () => {
-    if (profile) applyProfile(profile);
+  const onImage = (e) => {
+    const picked = e.target.files[0];
+    e.target.value = "";
+    if (!picked) return;
+    const problem = image.pick(picked);
+    if (problem) toast.error(problem, { position: "top-center" });
   };
 
-  const initials = `${formData.firstname.charAt(0)}${formData.lastname.charAt(0)}`.toUpperCase();
+  const [firstname, lastname] = watch(["firstname", "lastname"]);
 
   return (
     <DoctorShell>
-      <div className="flex">
-        <div className="flex flex-col bg-white rounded-[28px] p-5 sm:p-6 space-y-7 w-full max-w-3xl">
-          <div className="flex flex-col space-y-4">
-            <h1 className="font-semibold text-2xl">Profile</h1>
-            {loadError ? (
-              <div className="p-6 rounded-2xl bg-white text-red-500">
-                Couldn&apos;t load your profile. Please refresh the page.
-              </div>
-            ) : !profile ? (
-              <div className="p-6 rounded-2xl bg-white text-gray-500">Loading…</div>
-            ) : (
-              <form
-                onSubmit={handleSubmit}
-                className="flex flex-col items-center p-6 rounded-2xl bg-white space-y-4"
+      <header>
+        <h1 className="font-display text-4xl sm:text-[44px] font-bold tracking-[-0.04em] leading-none">Profile</h1>
+        <p className="mt-2 text-[15px] text-forest-600">What patients see when they look for a doctor, and when they can book you.</p>
+      </header>
+
+      {loadError ? (
+        <div className="rounded-[28px] bg-coral-100 p-5">Couldn&apos;t load your profile. Refresh the page to try again.</div>
+      ) : !profile ? (
+        <div className="rounded-[28px] bg-white p-6 text-forest-400">Loading…</div>
+      ) : (
+        <form onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] items-start">
+          <section className="rounded-[28px] bg-white p-5 sm:p-6 flex flex-col gap-4" aria-labelledby="about-heading">
+            <h2 id="about-heading" className="font-display text-xl font-bold tracking-[-0.03em]">About you</h2>
+            <FormAlert message={errors.root?.server?.message} />
+            <div className="flex items-center gap-4">
+              {image.preview ? (
+                <img src={image.preview} alt="Your photo" className="h-20 w-20 rounded-[22px] object-cover" />
+              ) : (
+                <span aria-hidden="true" className="h-20 w-20 rounded-[22px] bg-sage text-forest font-display text-2xl font-bold flex items-center justify-center">
+                  {initialsOf(`${firstname} ${lastname}`)}
+                </span>
+              )}
+              <label className="h-10 px-4 inline-flex items-center rounded-full bg-sage-100 text-sm font-semibold cursor-pointer hover:bg-sage-200 focus-within:outline focus-within:outline-2 focus-within:outline-coral">
+                Change photo
+                <input type="file" accept="image/jpeg,image/png" onChange={onImage} className="sr-only" />
+              </label>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field name="firstname" label="First name" regVal="firstname" register={register} errors={errors} />
+              <Field name="lastname" label="Last name" regVal="lastname" register={register} errors={errors} />
+            </div>
+            <Field name="specialization" label="Specialty" regVal="specialization" register={register} errors={errors} />
+            <Field name="email" label="Email" type="email" value={profile.email} disabled readOnly />
+          </section>
+
+          <section className="rounded-[28px] bg-white p-5 sm:p-6 flex flex-col gap-4">
+            <WorkingHoursEditor value={hours} onChange={setHours} />
+            <div className="flex flex-wrap gap-2 justify-end pt-2">
+              <button
+                type="button"
+                onClick={() => applyProfile(profile)}
+                disabled={!hasChanges || isSubmitting}
+                className="h-11 px-5 rounded-full bg-sage-100 text-sm font-semibold hover:bg-sage-200 disabled:opacity-50"
               >
-                <div className="flex flex-row items-center space-x-4 self-start">
-                  {imagePreview ? (
-                    <img src={imagePreview} alt="Profile" className="h-20 w-20 rounded-full object-cover" />
-                  ) : (
-                    <div className="h-20 w-20 rounded-full bg-sage text-forest flex items-center justify-center text-2xl font-semibold">
-                      {initials || "?"}
-                    </div>
-                  )}
-                  <label
-                    htmlFor="fileInput"
-                    className="h-10 px-4 inline-flex items-center rounded-full bg-forest text-white text-sm font-semibold cursor-pointer hover:bg-forest-800"
-                  >
-                    Change Image
-                  </label>
-                  <input
-                    type="file"
-                    id="fileInput"
-                    accept="image/jpeg,image/png"
-                    onChange={handleImageChange}
-                    className="hidden"
-                  />
-                </div>
-                <div className="flex w-full space-x-4">
-                  <Field
-                    label="First name"
-                    name="firstname"
-                    value={formData.firstname}
-                    placeholder="First name"
-                    onChange={handleFieldChange}
-                  />
-                  <Field
-                    label="Last name"
-                    name="lastname"
-                    value={formData.lastname}
-                    placeholder="Last name"
-                    onChange={handleFieldChange}
-                  />
-                </div>
-                <Field
-                  label="Email"
-                  name="email"
-                  type="email"
-                  value={profile.email}
-                  disabled
-                  readOnly
-                />
-                <Field
-                  label="Specialization"
-                  name="specialization"
-                  value={formData.specialization}
-                  placeholder="Your specialization"
-                  onChange={handleFieldChange}
-                />
-                <WorkingHoursEditor value={hours} onChange={setHours} />
-                {!(trimmed.firstname && trimmed.lastname && trimmed.specialization) && (
-                  <p className="text-xs italic text-red-500 self-start">
-                    Name and specialization can&apos;t be empty.
-                  </p>
-                )}
-                <div className="flex space-x-4 self-end">
-                  <button
-                    type="button"
-                    onClick={handleDiscard}
-                    disabled={!hasChanges || saving}
-                    className="h-11 px-5 rounded-full bg-sage-100 text-forest text-sm font-semibold disabled:opacity-50"
-                  >
-                    Discard changes
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={!hasChanges || !isValid || saving}
-                    className="h-11 px-5 rounded-full bg-coral text-white text-sm font-semibold hover:bg-coral-600 disabled:opacity-50"
-                  >
-                    {saving ? "Saving…" : "Save"}
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
-      </div>
+                Discard changes
+              </button>
+              <button
+                type="submit"
+                disabled={!hasChanges || isSubmitting || !!hoursProblem(hours)}
+                className="h-11 px-6 rounded-full bg-coral text-white text-sm font-semibold hover:bg-coral-600 disabled:opacity-50"
+              >
+                {isSubmitting ? "Saving…" : "Save changes"}
+              </button>
+            </div>
+          </section>
+        </form>
+      )}
     </DoctorShell>
   );
 };
