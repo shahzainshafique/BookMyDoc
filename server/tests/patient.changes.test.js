@@ -46,3 +46,10 @@ test("unknown appointments are a 404 and missing details a 400", async () => {
   expect((await reschedule(token, { appointmentId: "x", doctorId: "bad" }).expect(400)).body.error).toBe("Missing or invalid appointment details");
   await reschedule(token, { appointmentId: "nope", doctorId: doctor._id, newAppointmentDate: h.futureDate(6), newAppointmentTime: "11:00" }).expect(404);
 });
+
+test("rescheduling a rescheduled appointment to its own time is fine", async () => {
+  const { doctor, token, appointmentId } = await setup();
+  const body = { appointmentId, doctorId: doctor._id, newAppointmentDate: h.futureDate(6), newAppointmentTime: "11:00" };
+  await reschedule(token, body).expect(200);
+  await reschedule(token, body).expect(200);
+});

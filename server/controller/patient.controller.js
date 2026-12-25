@@ -231,7 +231,9 @@ const updateBothCopies = async (patientId, doctorId, appointmentId, changes) => 
         { $set: changes },
         { session }
       );
-      changed = patientUpdate.modifiedCount === 1 && doctorUpdate.modifiedCount === 1;
+      // Matched, not modified: moving an appointment to the time it already
+      // has changes nothing, and is still fine.
+      changed = patientUpdate.matchedCount === 1 && doctorUpdate.matchedCount === 1;
       if (!changed) throw new Error("not changed");
     }).catch((error) => {
       if (error.message !== "not changed") throw error;
