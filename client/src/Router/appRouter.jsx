@@ -12,6 +12,8 @@ import { ToastContainer } from "react-toastify";
 import Profile from "../Pages/dashboard/doctor/Profile";
 import PatientDashboard from "../Pages/dashboard/patient/PatientDashboard";
 import MyAppointments from "../Pages/dashboard/patient/MyAppointments";
+import Calendar from "../Pages/dashboard/doctor/Calendar";
+import Statistics from "../Pages/dashboard/doctor/Statistics";
 
 const AppRouter = () => {
   return (
@@ -38,6 +40,22 @@ const AppRouter = () => {
           element={
             <ProtectedRoute redirectUrl={"/logindoc"} allowedUser={"doctor"}>
               <AddAppointment />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/doctor/calendar"
+          element={
+            <ProtectedRoute redirectUrl={"/logindoc"} allowedUser={"doctor"}>
+              <Calendar />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/doctor/statistics"
+          element={
+            <ProtectedRoute redirectUrl={"/logindoc"} allowedUser={"doctor"}>
+              <Statistics />
             </ProtectedRoute>
           }
         />

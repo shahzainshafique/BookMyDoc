@@ -22,20 +22,34 @@ const useDocCall = () => {
         return { error: error?.response?.data?.error || "Couldn't load times" };
       }
     };
-    const getTodayAppointments = async () => {
+    // Appointments between two day keys, both included. Never throws.
+    const getAppointmentsBetween = async (from, to) => {
       try {
+        const params = new URLSearchParams({ from, to });
         const { data } = await axios.get(
-          `${url}/api/doctor/appointments/${doctorId}?date=${localDayKey()}`,
-          {
-            headers: {
-              Authorization: token,
-            },
-          }
+          `${url}/api/doctor/appointments/${doctorId}?${params}`,
+          { headers: { Authorization: token } }
         );
-        console.log(data);
-        return data;
+        return { appointments: data.appointments || [] };
       } catch (error) {
-        console.log(error);
+        return {
+          appointments: [],
+          error: error?.response?.data?.error || error?.response?.data?.message || "Couldn't load appointments",
+        };
+      }
+    };
+    // Every appointment this doctor has. Never throws.
+    const getAllAppointments = async () => {
+      try {
+        const { data } = await axios.get(`${url}/api/doctor/appointments/${doctorId}`, {
+          headers: { Authorization: token },
+        });
+        return { appointments: data.appointments || [] };
+      } catch (error) {
+        return {
+          appointments: [],
+          error: error?.response?.data?.error || error?.response?.data?.message || "Couldn't load appointments",
+        };
       }
     };
     const cancelAppointment = async (body) => {
@@ -150,7 +164,7 @@ const useDocCall = () => {
       );
       return data;
     };
-    return { getSlots, getProfile, getStats, getTodayAppointments, cancelAppointment, rescheduleAppointment, createAppointment, addPatient,getPatients, updateDoctor  };
+    return { getSlots, getAppointmentsBetween, getAllAppointments, getProfile, getStats, cancelAppointment, rescheduleAppointment, createAppointment, addPatient,getPatients, updateDoctor  };
   }, [url, doctorId, token]);
 
 };

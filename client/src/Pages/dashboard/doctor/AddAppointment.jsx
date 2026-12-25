@@ -7,8 +7,7 @@ import { Bounce, toast } from "react-toastify";
 
 // Components
 import Field from "../../../Components/common/Field";
-import DocHeader from "../../../Components/dashboard/doctor/common/DocHeader";
-import DocSidebar from "../../../Components/dashboard/doctor/common/DocSidebar";
+import DoctorShell from "../../../Components/dashboard/doctor/workspace/DoctorShell";
 import Modal from "../../../Components/common/Modal";
 import SlotPicker from "../../../Components/common/SlotPicker";
 import { localDayKey } from "../../../Helpers/dates";
@@ -191,11 +190,9 @@ const AddAppointment = () => {
     setSuggestions([]); // Clear suggestions after selecting
   };
   return (
-    <>
-      <DocHeader />
-      <div className="h-screen flex">
-        <DocSidebar />
-        <section className="flex flex-col bg-gray-100 rounded-3xl m-5 p-5 space-y-7 w-3/5">
+    <DoctorShell>
+      <div className="flex">
+        <section className="flex flex-col bg-white rounded-[28px] p-5 sm:p-6 space-y-7 w-full max-w-3xl">
           <div className="max-w-md mx-auto mt-8 p-6 bg-white rounded-lg shadow-xl w-3/5">
             <form
               onSubmit={handleSubmit(onSubmitAppointment)}
@@ -273,7 +270,7 @@ const AddAppointment = () => {
               />
               <button
                 type="submit"
-                className="w-full bg-blue-500 text-white py-2 px-4 rounded-md hover:bg-blue-600 transition duration-300"
+                className="w-full h-12 rounded-full bg-forest text-white text-sm font-semibold hover:bg-forest-800 transition-colors"
               >
                 Book Appointment
               </button>
@@ -350,14 +347,14 @@ const AddAppointment = () => {
             </div>
             <button
               type="submit"
-              className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded"
+              className="h-11 px-5 rounded-full bg-forest text-white text-sm font-semibold hover:bg-forest-800"
             >
               Add Patient
             </button>
           </form>
         </Modal>
       </div>
-    </>
+    </DoctorShell>
   );
 };
 

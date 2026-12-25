@@ -24,7 +24,7 @@ The full plan is in [docs/superpowers/specs/2026-12-25-showcase-roadmap-design.m
 
 1. **Working hours and open-slot booking.** Done. Doctors set weekly hours at signup and on their profile; patients and doctors pick from open 30-minute slots; the server rejects bookings outside hours, in the past or double-booked.
 2. **Patient side polish.** Done. Booking, cancelling and rescheduling are checked end to end by browser tests in CI, errors are clear, and the uncharged cancellation fee is gone.
-3. **Doctor sidebar.** Calendar becomes a week view, Statistics gets charts, Chat stays hidden until Phase 3.
+3. **Doctor sidebar.** Done. The doctor side has a new forest and coral design, a week calendar and a statistics page with charts. Chat stays hidden until Phase 3.
 4. **Appointment emails.** Confirmation, cancellation and reschedule emails (logged, not sent, for demo accounts).
 
 **Phase 3: advanced, each with its own short design first**
