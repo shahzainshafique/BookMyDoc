@@ -8,7 +8,11 @@ if (!process.env.JWT_SECRET) {
 }
 
 const app = require("./app");
+const { startDemoMode } = require("./demo/startup");
 
 //mongoDB connection
-connectDb();
+connectDb().then((connected) => {
+  if (!connected) return;
+  startDemoMode().catch((error) => console.error("Could not start demo mode:", error));
+});
 app.listen(process.env.PORT, () => console.log(`App listening on ${process.env.PORT}!`));
