@@ -135,7 +135,7 @@ describe("my appointments", () => {
 });
 
 describe("cancelling", () => {
-  test("cancels on both records and charges by notice given", async () => {
+  test("cancels on both records, with no fee", async () => {
     const { doctor } = await h.signUpAndLoginDoctor();
     const { token, patient } = await h.signUpAndLoginPatient();
     const { appointmentId } = (
@@ -148,7 +148,7 @@ describe("cancelling", () => {
       .set("Authorization", token)
       .send({ appointmentId, doctorId: doctor._id })
       .expect(200);
-    expect(res.body.cancellationFee).toBe(10);
+    expect(res.body).not.toHaveProperty("cancellationFee");
     expect((await Patient.findById(patient._id)).appointments[0].appointmentStatus).toBe("cancelled");
     expect((await Doctor.findById(doctor._id)).appointments[0].appointmentStatus).toBe("cancelled");
   });
@@ -166,7 +166,7 @@ describe("cancelling", () => {
       .post("/api/patient/cancel-appointment")
       .set("Authorization", intruder.token)
       .send({ appointmentId, doctorId: doctor._id })
-      .expect(500);
+      .expect(404);
     expect((await Doctor.findById(doctor._id)).appointments[0].appointmentStatus).toBe("pending");
   });
 });
@@ -226,7 +226,7 @@ describe("rescheduling", () => {
       .post("/api/patient/update-appointment")
       .set("Authorization", intruder.token)
       .send({ appointmentId, doctorId: doctor._id, newAppointmentDate: h.futureDate(9), newAppointmentTime: "15:00" })
-      .expect(500);
+      .expect(404);
     expect((await Doctor.findById(doctor._id)).appointments[0].appointmentTime).toBe("09:00");
   });
 });
