@@ -9,11 +9,18 @@ import DocSidebar from "../../../Components/dashboard/doctor/common/DocSidebar";
 import useDocCall from "../../../Hooks/useDocCall";
 import { doctorProfileUpdated } from "../../../Features/authSlice";
 
+import WorkingHoursEditor from "../../../Components/common/WorkingHoursEditor";
+import { hoursOrDefault, hoursProblem } from "../../../Helpers/hours";
+
 const url = import.meta.env.VITE_BACKEND_URL;
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 const IMAGE_TYPES = ["image/jpeg", "image/png"];
 
 const imageUrl = (profileImage) => (profileImage ? `${url}/${profileImage}` : "");
+
+// Drops Mongo's _id so saved hours compare equal to edited ones.
+const plainHours = (slots) =>
+  slots.map(({ dayOfWeek, startTime, endTime }) => ({ dayOfWeek, startTime, endTime }));
 
 const Profile = () => {
   const dispatch = useDispatch();
@@ -25,6 +32,7 @@ const Profile = () => {
     lastname: "",
     specialization: "",
   });
+  const [hours, setHours] = useState([]);
   const [selectedFile, setSelectedFile] = useState(null);
   const [imagePreview, setImagePreview] = useState("");
   const [loadError, setLoadError] = useState(false);
@@ -37,6 +45,7 @@ const Profile = () => {
       lastname: doctor.lastname || "",
       specialization: doctor.specialization || "",
     });
+    setHours(plainHours(hoursOrDefault(doctor.availableSlots)));
     setImagePreview(imageUrl(doctor.profileImage));
     setSelectedFile(null);
   };
@@ -93,8 +102,10 @@ const Profile = () => {
     (!!selectedFile ||
       trimmed.firstname !== profile.firstname ||
       trimmed.lastname !== profile.lastname ||
-      trimmed.specialization !== profile.specialization);
-  const isValid = trimmed.firstname && trimmed.lastname && trimmed.specialization;
+      trimmed.specialization !== profile.specialization ||
+      JSON.stringify(hours) !== JSON.stringify(plainHours(hoursOrDefault(profile.availableSlots))));
+  const isValid =
+    trimmed.firstname && trimmed.lastname && trimmed.specialization && !hoursProblem(hours);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -102,6 +113,7 @@ const Profile = () => {
 
     const payload = new FormData();
     Object.entries(trimmed).forEach(([key, value]) => payload.append(key, value));
+    payload.append("availableSlots", JSON.stringify(hours));
     if (selectedFile) payload.append("image", selectedFile);
 
     setSaving(true);
@@ -197,7 +209,8 @@ const Profile = () => {
                   placeholder="Your specialization"
                   onChange={handleFieldChange}
                 />
-                {!isValid && (
+                <WorkingHoursEditor value={hours} onChange={setHours} />
+                {!(trimmed.firstname && trimmed.lastname && trimmed.specialization) && (
                   <p className="text-xs italic text-red-500 self-start">
                     Name and specialization can&apos;t be empty.
                   </p>

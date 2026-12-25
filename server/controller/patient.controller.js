@@ -1,4 +1,5 @@
 const Patient = require("../models/Patients.model");
+const { slotProblem } = require("../lib/bookingCheck");
 const mongoose = require("mongoose");
 const { v4: uuidv4 } = require("uuid");
 const Doctor = require("../models/Doctors.model");
@@ -85,24 +86,9 @@ exports.bookAppointment = async (req, res) => {
     // appointment in sync so it can later be cancelled/rescheduled.
     const appointmentId = uuidv4();
 
-    // Check for a conflicting (non-cancelled) appointment for this doctor.
-    const conflictingAppointment = await Doctor.aggregate([
-      { $match: { _id: new mongoose.Types.ObjectId(doctorId) } },
-      { $unwind: "$appointments" },
-      {
-        $match: {
-          "appointments.appointmentDate": new Date(appointmentDate),
-          "appointments.appointmentTime": appointmentTime,
-          "appointments.appointmentStatus": { $ne: "cancelled" },
-        },
-      },
-    ]);
-
-    if (conflictingAppointment.length > 0) {
-      return res.status(400).send({
-        error: "Doctor is already booked at this time",
-      });
-    }
+    // Only open slots inside the doctor's working hours can be booked.
+    const problem = await slotProblem(doctorId, appointmentDate, appointmentTime);
+    if (problem) return res.status(problem.status).send({ error: problem.error });
 
     // Begin transaction
     const session = await mongoose.startSession();
@@ -311,26 +297,14 @@ exports.reScheduleAppointment = async (req, res) => {
       throw new Error("Missing or invalid reschedule details");
     }
 
-    // Reject if the doctor is already booked at the new slot.
-    const conflict = await Doctor.aggregate([
-      { $match: { _id: new mongoose.Types.ObjectId(doctorId) } },
-      { $unwind: "$appointments" },
-      {
-        $match: {
-          "appointments.appointmentId": { $ne: appointmentId },
-          "appointments.appointmentDate": new Date(newAppointmentDate),
-          "appointments.appointmentTime": newAppointmentTime,
-          "appointments.appointmentStatus": { $ne: "cancelled" },
-        },
-      },
-    ]);
-
-    if (conflict.length > 0) {
+    // The new time must be an open slot; the appointment's own slot counts as open.
+    const problem = await slotProblem(doctorId, newAppointmentDate, newAppointmentTime, {
+      ignoreAppointmentId: appointmentId,
+    });
+    if (problem) {
       await session.abortTransaction();
       session.endSession();
-      return res
-        .status(400)
-        .send({ error: "Doctor is already booked at the new time" });
+      return res.status(problem.status).send({ error: problem.error });
     }
 
     const patientUpdate = await Patient.findOneAndUpdate(

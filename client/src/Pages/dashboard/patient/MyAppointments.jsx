@@ -1,10 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
-import { useForm } from "react-hook-form";
-import { yupResolver } from "@hookform/resolvers/yup";
-import * as yup from "yup";
 import { Bounce, toast } from "react-toastify";
 
-import Field from "../../../Components/common/Field";
+import SlotPicker from "../../../Components/common/SlotPicker";
 import Modal from "../../../Components/common/Modal";
 import PatHeader from "../../../Components/dashboard/patient/common/PatHeader";
 import PatSidebar from "../../../Components/dashboard/patient/common/PatSidebar";
@@ -21,16 +18,8 @@ const toastOptions = {
   transition: Bounce,
 };
 
-const today = new Date().toISOString().split("T")[0];
-
-const rescheduleSchema = yup.object().shape({
-  newAppointmentDate: yup
-    .date()
-    .typeError("New date is required")
-    .min(new Date(today), "Please pick a future date")
-    .required("New date is required"),
-  newAppointmentTime: yup.string().required("New time is required"),
-});
+// Stored dates are UTC midnight of the calendar day.
+const dayKeyOf = (date) => new Date(date).toISOString().slice(0, 10);
 
 const statusStyles = {
   pending: "bg-yellow-100 text-yellow-700",
@@ -47,19 +36,15 @@ const formatDate = (date) =>
   }) : "—";
 
 const MyAppointments = () => {
-  const { getMyAppointments, cancelAppointment, rescheduleAppointment } =
+  const { getMyAppointments, getSlots, cancelAppointment, rescheduleAppointment } =
     usePatientCall();
 
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [rescheduleTarget, setRescheduleTarget] = useState(null);
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors, isSubmitting },
-  } = useForm({ resolver: yupResolver(rescheduleSchema) });
+  const [slot, setSlot] = useState({ date: "", time: "" });
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const loadAppointments = useCallback(async () => {
     setLoading(true);
@@ -98,21 +83,25 @@ const MyAppointments = () => {
 
   const openReschedule = (appointment) => {
     setRescheduleTarget(appointment);
-    reset();
+    setSlot({ date: dayKeyOf(appointment.appointmentDate), time: "" });
   };
 
   const closeReschedule = () => {
     setRescheduleTarget(null);
-    reset();
+    setSlot({ date: "", time: "" });
   };
 
-  const onReschedule = async (formData) => {
+  const onReschedule = async (e) => {
+    e.preventDefault();
+    if (!slot.time || isSubmitting) return;
+    setIsSubmitting(true);
     const res = await rescheduleAppointment({
       appointmentId: rescheduleTarget.appointmentId,
       doctorId: rescheduleTarget.doctor._id,
-      newAppointmentDate: formData.newAppointmentDate,
-      newAppointmentTime: formData.newAppointmentTime,
+      newAppointmentDate: slot.date,
+      newAppointmentTime: slot.time,
     });
+    setIsSubmitting(false);
     if (res?.error) {
       toast.error(res.error, toastOptions);
       return;
@@ -200,25 +189,19 @@ const MyAppointments = () => {
         onClose={closeReschedule}
         title="Reschedule Appointment"
       >
-        <form onSubmit={handleSubmit(onReschedule)} className="space-y-4">
-          <Field
-            label="New Date"
-            type="date"
-            regVal="newAppointmentDate"
-            register={register}
-            errors={errors}
-            min={today}
-          />
-          <Field
-            label="New Time"
-            type="time"
-            regVal="newAppointmentTime"
-            register={register}
-            errors={errors}
-          />
+        <form onSubmit={onReschedule} className="space-y-4">
+          {rescheduleTarget && (
+            <SlotPicker
+              loadSlots={(date) =>
+                getSlots(rescheduleTarget.doctor._id, date, rescheduleTarget.appointmentId)
+              }
+              value={slot}
+              onChange={setSlot}
+            />
+          )}
           <button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || !slot.time}
             className="w-full bg-blue-500 text-white py-2 px-4 rounded-md hover:bg-blue-600 transition disabled:opacity-60"
           >
             {isSubmitting ? "Saving..." : "Confirm Reschedule"}

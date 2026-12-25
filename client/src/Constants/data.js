@@ -19,20 +19,6 @@ export const fields = [
     step: 1,
   },
   {
-    name: "workingDays",
-    label: "Working Days",
-    placeholder: "",
-    type: "date",
-    step: 1,
-  },
-  {
-    name: "workinghours",
-    label: "Working Hours",
-    placeholder: "",
-    type: "time",
-    step: 1,
-  },
-  {
     name: "specialization",
     label: "Specialization",
     placeholder: "ENT, General",
@@ -85,22 +71,6 @@ export const fields = [
     name: "phone",
     label: "Phone Number",
     placeholder: "+92 3149552548",
-    step: 3,
-    disabled: true
-  },
-  {
-    name: "workingDays",
-    label: "Working Days",
-    placeholder: "",
-    type: "date",
-    step: 3,
-    disabled: true
-    },
-  {
-    name: "workinghours",
-    label: "Working Hours",
-    placeholder: "",
-    type: "time",
     step: 3,
     disabled: true
   },

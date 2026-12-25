@@ -10,6 +10,8 @@ import Field from "../../../Components/common/Field";
 import DocHeader from "../../../Components/dashboard/doctor/common/DocHeader";
 import DocSidebar from "../../../Components/dashboard/doctor/common/DocSidebar";
 import Modal from "../../../Components/common/Modal";
+import SlotPicker from "../../../Components/common/SlotPicker";
+import { localDayKey } from "../../../Helpers/dates";
 
 // Hooks
 import useDocCall from "../../../Hooks/useDocCall";
@@ -17,8 +19,6 @@ import useDocCall from "../../../Hooks/useDocCall";
 // Validation Schemas
 const appointmentSchema = yup.object().shape({
   patientName: yup.string().required("Patient Name is required"),
-  appointmentDate: yup.date().required("Appointment date is required"),
-  appointmentTime: yup.string().required("Appointment time is required"),
   appointmentLocation: yup
     .string()
     .required("Appointment location is required"),
@@ -40,6 +40,7 @@ const AddAppointment = () => {
   const [patientId, setPatientId] = useState("");
   const [patients, setPatients] = useState([]);
   const [suggestions, setSuggestions] = useState([]); // To track matching suggestions
+  const [slot, setSlot] = useState({ date: localDayKey(), time: "" });
   // Appointment form hooks
   const {
     register,
@@ -49,6 +50,7 @@ const AddAppointment = () => {
     formState: { errors },
   } = useForm({
     resolver: yupResolver(appointmentSchema),
+    defaultValues: { appointmentLocation: "Clinic" },
   });
 
   // Patient form hooks
@@ -62,7 +64,7 @@ const AddAppointment = () => {
   });
 
   const currentUser = useSelector((state) => state.auth.doctorId);
-  const { createAppointment, addPatient, getPatients } = useDocCall();
+  const { getSlots, createAppointment, addPatient, getPatients } = useDocCall();
   //Load patients
   useEffect(() => {
     const loadPatients = async () => {
@@ -119,31 +121,42 @@ const AddAppointment = () => {
 
   const onSubmitAppointment = useCallback(
     async (data) => {
-      try {
-        data.doctorId = currentUser;
-        data.patientId = patientId;
-        console.log("Appointment data:", data);
-        const appointmentData = await createAppointment(data);
-        toast.success("Appointment Created!", {
-          position: "top-center",
-          autoClose: 1500,
-          hideProgressBar: true,
-          closeOnClick: true,
-          pauseOnHover: true,
-          draggable: true,
-          progress: undefined,
-          theme: "light",
-          transition: Bounce,
-        });
-        console.log("Appointment created:", appointmentData);
-        resetAppointment(); // Reset form after successful submission
-        setPatientName("");
-      } catch (error) {
-        console.error("Error creating appointment:", error);
-        // Consider adding user-friendly error handling
+      if (!patientId) {
+        toast.error("Pick a patient from the list, or add a new one.", { position: "top-center" });
+        return;
       }
+      if (!slot.time) {
+        toast.error("Pick a time first.", { position: "top-center" });
+        return;
+      }
+      const result = await createAppointment({
+        doctorId: currentUser,
+        patientId,
+        appointmentDate: slot.date,
+        appointmentTime: slot.time,
+        appointmentLocation: data.appointmentLocation,
+      });
+      if (result?.error) {
+        toast.error(result.error, { position: "top-center" });
+        return;
+      }
+      toast.success("Appointment Created!", {
+        position: "top-center",
+        autoClose: 1500,
+        hideProgressBar: true,
+        closeOnClick: true,
+        pauseOnHover: true,
+        draggable: true,
+        progress: undefined,
+        theme: "light",
+        transition: Bounce,
+      });
+      resetAppointment();
+      setPatientName("");
+      setPatientId("");
+      setSlot({ date: localDayKey(), time: "" });
     },
-    [currentUser, patientId, createAppointment, resetAppointment]
+    [currentUser, patientId, slot, createAppointment, resetAppointment]
   );
 
   // Modal toggle handlers
@@ -238,22 +251,13 @@ const AddAppointment = () => {
                 </ul>
               )}
 
-              <Field
-                label="Appointment Date"
-                placeholder="Select appointment date"
-                type="date"
-                regVal="appointmentDate"
-                register={register}
-                errors={errors}
-              />
-              <Field
-                label="Appointment Time"
-                placeholder="Select appointment time"
-                type="time"
-                regVal="appointmentTime"
-                register={register}
-                errors={errors}
-              />
+              <div className="w-full">
+                <SlotPicker
+                  loadSlots={(date) => getSlots(date)}
+                  value={slot}
+                  onChange={setSlot}
+                />
+              </div>
               <Field
                 label="Appointment Location"
                 placeholder="Enter appointment location"

@@ -21,6 +21,22 @@ const usePatientCall = () => {
     }
   };
 
+  // A doctor's half-hour slots on one day. `ignore` frees an appointment's own slot.
+  const getSlots = async (doctorId, date, ignore) => {
+    try {
+      const params = new URLSearchParams({ date });
+      if (ignore) params.set("ignore", ignore);
+      const { data } = await axios.get(
+        `${url}/api/patient/doctors/${doctorId}/slots?${params}`,
+        authHeaders
+      );
+      return data;
+    } catch (error) {
+      console.log(error);
+      return { error: error?.response?.data?.error || "Couldn't load times" };
+    }
+  };
+
   // Book an appointment. The backend books for the authenticated patient.
   const bookAppointment = async (body) => {
     try {
@@ -79,6 +95,7 @@ const usePatientCall = () => {
 
   return {
     getDoctors,
+    getSlots,
     bookAppointment,
     getMyAppointments,
     cancelAppointment,

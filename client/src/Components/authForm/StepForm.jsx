@@ -9,10 +9,13 @@ import Field from "../common/Field";
 import { fields } from "../../Constants/data";
 
 import useAuthcall from "../../Hooks/useAuthCall";
+import WorkingHoursEditor from "../common/WorkingHoursEditor";
+import { DEFAULT_HOURS, formatHours, hoursProblem } from "../../Helpers/hours";
 
 
 const StepForm = () => {
   const [formStep, setFormStep] = useState(1);
+  const [hours, setHours] = useState(DEFAULT_HOURS);
   const { regDoctor } = useAuthcall();
   const schema = [ object().shape({
     firstname: string()
@@ -21,7 +24,6 @@ const StepForm = () => {
     lastname: string()
       .max(20, "Maximum 20 characters!")
       .required("Last Name is required!"),
-    workingDays: string().required("Working Days are required!"),
     phone: number().required("Phone number is required!"),
     specialization: string().required("Specialization is required!"),
     clinic: string().required("Clinic is required!"),
@@ -41,7 +43,6 @@ const StepForm = () => {
     , defaultValues:{
     firstname: "",
     lastname: "",
-    workingDays: "",
     phone: "",
     specialization: "",
     clinic: "",
@@ -72,13 +73,14 @@ const StepForm = () => {
   
 
   const handleNextStep = async (data) => {
+    if (formStep === 1 && hoursProblem(hours)) return;
     if(formStep<3){
     setFormStep((prevStep) => prevStep + 1);
     }
     if(formStep == 3){
       console.log(data);
       
-      const signUpRes = await regDoctor(data);
+      const signUpRes = await regDoctor({ ...data, availableSlots: hours });
       console.log(signUpRes);
     }
     
@@ -112,6 +114,12 @@ const StepForm = () => {
                 {formStep === 2 && renderFields(2)}
                 {formStep === 3 && renderFields(3)}
               </div>
+              {formStep === 1 && <WorkingHoursEditor value={hours} onChange={setHours} />}
+              {formStep === 3 && (
+                <p className="w-full text-sm text-gray-700">
+                  <span className="font-medium">Working hours:</span> {formatHours(hours)}
+                </p>
+              )}
 
               <div className="flex justify-between w-full">
                 {formStep > 1 && formStep < 3 && (

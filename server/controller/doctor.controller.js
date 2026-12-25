@@ -5,6 +5,8 @@ const Patient = require("../models/Patients.model");
 const { v4: uuidv4 } = require("uuid");
 const { signToken } = require("../middleware/auth");
 const { saveFile, deleteFile } = require("../config/fileStore");
+const { parseDayKey, daySlots, validateHours } = require("../lib/schedule");
+const { slotProblem } = require("../lib/bookingCheck");
 const fs = require("fs");
 const path = require("path");
 
@@ -53,6 +55,19 @@ const resolveDoctorId = (req, res) => {
 };
 module.exports.upload = upload;
 
+// Working hours arrive as an array (JSON signup) or a JSON string (the
+// profile form is multipart). Returns { slots } or { error }.
+const readHours = (value) => {
+  if (typeof value === "string") {
+    try {
+      value = JSON.parse(value);
+    } catch (e) {
+      return { error: "Working hours must be a list of days" };
+    }
+  }
+  return validateHours(value);
+};
+
 // Deletes a doctor's previous photo, whether it is in the database
 // ("api/files/<id>") or, for older accounts, on disk ("uploads/<name>").
 const deleteOldImage = async (profileImage) => {
@@ -77,6 +92,11 @@ exports.updateDoctorProfile = async (req, res) => {
     "availableSlots",
   ]);
   try {
+    if (updateData.availableSlots !== undefined) {
+      const hours = readHours(updateData.availableSlots);
+      if (hours.error) return res.status(400).send({ error: hours.error });
+      updateData.availableSlots = hours.slots;
+    }
     // Find the doctor to get the existing profile image
     const doctor = await Doctor.findById(doctorId);
 
@@ -117,6 +137,11 @@ exports.updateDoctorProfile = async (req, res) => {
 
 exports.createDoctor = async (req, res) => {
   try {
+    if (req.body && req.body.availableSlots !== undefined) {
+      const hours = readHours(req.body.availableSlots);
+      if (hours.error) return res.status(400).send({ error: hours.error });
+      req.body.availableSlots = hours.slots;
+    }
     const doctor = new Doctor(
       pick(req.body, [
         "firstname",
@@ -451,6 +476,7 @@ exports.rescheduleAppointment = async (req, res) => {
     const doctorId = resolveDoctorId(req, res);
     if (!doctorId) return;
     const {
+      appointmentId,
       patientId,
       oldAppointmentDate,
       oldAppointmentTime,
@@ -458,57 +484,80 @@ exports.rescheduleAppointment = async (req, res) => {
       newAppointmentTime,
     } = req.body;
 
+    if (!mongoose.Types.ObjectId.isValid(patientId)) {
+      return res.status(400).send({ error: "Invalid patient ID" });
+    }
+    // Identify the appointment by its id when given; otherwise by its old
+    // date and time. Cancelled or completed ones are never moved, so a
+    // cancelled slot that was booked again can't be picked up by mistake.
+    const open = { appointmentStatus: { $nin: ["cancelled", "completed"] } };
+    let which;
+    if (typeof appointmentId === "string" && appointmentId) {
+      which = { appointmentId, ...open };
+    } else {
+      // The dashboard sends the old date as stored (a full UTC timestamp).
+      const oldDay =
+        typeof oldAppointmentDate === "string" && !Number.isNaN(new Date(oldAppointmentDate).getTime())
+          ? new Date(oldAppointmentDate).toISOString().slice(0, 10)
+          : null;
+      if (!parseDayKey(oldDay) || typeof oldAppointmentTime !== "string") {
+        return res.status(400).send({ error: "Invalid date or time" });
+      }
+      which = { appointmentDate: new Date(`${oldDay}T00:00:00Z`), appointmentTime: oldAppointmentTime, ...open };
+    }
+
+    const current = await Doctor.findOne(
+      { _id: doctorId, appointments: { $elemMatch: { ...which, patient: new mongoose.Types.ObjectId(patientId) } } },
+      { "appointments.$": 1 }
+    );
+    if (!current) {
+      return res.status(404).send({ message: "Appointment not found for the doctor" });
+    }
+    const target = current.appointments[0];
+
+    // The new time must be an open slot; the appointment's own slot counts as open.
+    const problem = await slotProblem(doctorId, newAppointmentDate, newAppointmentTime, {
+      ignoreAppointmentId: target.appointmentId,
+    });
+    if (problem) return res.status(problem.status).send({ error: problem.error });
+
+    const changes = {
+      "appointments.$.appointmentDate": new Date(newAppointmentDate),
+      "appointments.$.appointmentTime": newAppointmentTime,
+      "appointments.$.appointmentStatus": "rescheduled",
+    };
     const session = await mongoose.startSession();
     session.startTransaction();
+    const notFound = async (message) => {
+      await session.abortTransaction();
+      session.endSession();
+      return res.status(404).send({ message });
+    };
     try {
       const patientUpdate = await Patient.findOneAndUpdate(
         {
           _id: new mongoose.Types.ObjectId(patientId),
-          "appointments.doctor": new mongoose.Types.ObjectId(doctorId),
-          "appointments.appointmentDate": new Date(oldAppointmentDate),
-          "appointments.appointmentTime": oldAppointmentTime,
+          appointments: { $elemMatch: { appointmentId: target.appointmentId } },
         },
-        {
-          $set: {
-            "appointments.$.appointmentDate": new Date(newAppointmentDate),
-            "appointments.$.appointmentTime": newAppointmentTime,
-            "appointments.$.appointmentStatus": "rescheduled",
-          },
-        },
+        { $set: changes },
         { session, new: true }
       );
-      if (!patientUpdate) {
-        return res
-          .status(404)
-          .send({ message: "Appointment not found for the patient" });
-      }
+      if (!patientUpdate) return notFound("Appointment not found for the patient");
 
       const doctorUpdate = await Doctor.findOneAndUpdate(
         {
           _id: new mongoose.Types.ObjectId(doctorId),
-          "appointments.appointmentDate": new Date(oldAppointmentDate),
-          "appointments.appointmentTime": oldAppointmentTime,
+          appointments: { $elemMatch: { appointmentId: target.appointmentId } },
         },
-        {
-          $set: {
-            "appointments.$.appointmentDate": new Date(newAppointmentDate),
-            "appointments.$.appointmentTime": newAppointmentTime,
-            "appointments.$.appointmentStatus": "rescheduled",
-          },
-        },
+        { $set: changes },
         { session, new: true }
       );
-
-      if (!doctorUpdate) {
-        return res
-          .status(404)
-          .send({ message: "Appointment not found for the doctor" });
-      }
+      if (!doctorUpdate) return notFound("Appointment not found for the doctor");
 
       await session.commitTransaction();
+      session.endSession();
 
       return res
-
         .status(200)
         .send({ message: "Appointment rescheduled successfully" });
     } catch (error) {
@@ -543,37 +592,9 @@ exports.createDocAppointment = async (req, res) => {
     // Generate a unique appointment ID
     const appointmentId = uuidv4();
 
-    // Start the timer
-    const startTime = new Date();
-
-    // Check for conflicting appointments in the Doctor's collection
-    const conflictingAppointment = await Doctor.aggregate([
-      {
-        $match: {
-          _id: new mongoose.Types.ObjectId(doctorId),
-        },
-      },
-      {
-        $unwind: "$appointments",
-      },
-      {
-        $match: {
-          "appointments.appointmentDate": new Date(appointmentDate),
-          "appointments.appointmentTime": appointmentTime,
-        },
-      },
-    ]);
-
-    // End the timer
-    const endTime = new Date();
-    const timeTaken = endTime - startTime;
-    console.log(`Aggregation pipeline took ${timeTaken}ms to execute`);
-
-    if (conflictingAppointment.length > 0) {
-      return res.status(400).send({
-        error: "Doctor is already booked at this time",
-      });
-    }
+    // Only open slots inside the doctor's working hours can be booked.
+    const problem = await slotProblem(doctorId, appointmentDate, appointmentTime);
+    if (problem) return res.status(problem.status).send({ error: problem.error });
 
     // Begin transaction
     const session = await mongoose.startSession();
@@ -619,7 +640,7 @@ exports.createDocAppointment = async (req, res) => {
       session.endSession();
 
       return res.status(201).send({
-        message: `Appointment booked successfully in ${timeTaken}ms`,
+        message: "Appointment booked successfully",
         appointment: {
           appointmentId,
           doctor: doctorId,
@@ -717,5 +738,40 @@ exports.getPatientsByDoc = async (req, res) => {
   } catch (error) {
     console.error("Error fetching patients:", error);
     res.status(500).json({ message: "Error fetching patients" });
+  }
+};
+
+// The bookable slots of one doctor's day: { date, slots: [{ time, available }] }.
+// `ignore` frees an appointment's own slot, for rescheduling it.
+const sendDaySlots = async (res, doctorId, date, ignore) => {
+  if (!mongoose.Types.ObjectId.isValid(doctorId)) {
+    return res.status(400).send({ error: "Invalid doctor ID" });
+  }
+  if (!parseDayKey(date)) {
+    return res.status(400).send({ error: "Invalid date" });
+  }
+  const doctor = await Doctor.findById(doctorId, "availableSlots appointments");
+  if (!doctor) return res.status(404).send({ error: "Doctor not found" });
+  return res.status(200).send({
+    date,
+    slots: daySlots(doctor, date, { ignoreAppointmentId: ignore }),
+  });
+};
+
+exports.getDoctorDaySlots = async (req, res) => {
+  try {
+    return await sendDaySlots(res, req.params.doctorId, req.query.date, req.query.ignore);
+  } catch (error) {
+    console.error("Error loading slots:", error);
+    return res.status(500).send({ error: "Internal Server Error" });
+  }
+};
+
+exports.getOwnDaySlots = async (req, res) => {
+  try {
+    return await sendDaySlots(res, req.user.id, req.query.date, req.query.ignore);
+  } catch (error) {
+    console.error("Error loading slots:", error);
+    return res.status(500).send({ error: "Internal Server Error" });
   }
 };

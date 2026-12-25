@@ -77,12 +77,14 @@ React (Vite, Redux)  →  Express API  →  Mongoose  →  MongoDB (Atlas)
                           │
                           ├─ middleware/auth.js   token + role check on every protected route
                           ├─ controller/          one file per account type
+                          ├─ lib/schedule.js      working hours, open slots, booking rules
                           ├─ config/fileStore.js  photos in MongoDB (GridFS)
                           └─ demo/                seed data and the nightly reset
 ```
 
 - **Sign-in:** a login returns a signed token holding the account's id and role. Each protected route checks the token and the role, and takes "whose data" from the token, never from the URL or body, so one doctor or patient can't read or change another's records.
 - **Appointments are stored twice,** on the doctor and on the patient, under a shared appointment id. Each side reads its own list in one query with no joins. Booking, cancelling and rescheduling update both copies in one transaction, so they can't drift apart; that's why MongoDB has to run as a replica set.
+- **Scheduling:** doctors set weekly working hours (one range per day). Every booking, reschedule and walk-in appointment goes through one check (`lib/schedule.js`): the time must be an open 30-minute slot inside those hours, on a day that hasn't passed. The booking screens ask the server for a day's slots and only offer the open ones. Doctors who never set hours count as Mon–Fri 09:00–17:00.
 - **Files:** profile photos go into MongoDB's GridFS and are served from `/api/files/<id>`, so they survive redeploys on hosts with temporary disks. Photos from older versions stay on disk under `uploads/` and keep working.
 - **Startup repairs:** on connect, the server fixes database indexes left by older versions of the app (`config/fixIndexes.js`).
 - **Tests:** the server suite runs against a real in-memory MongoDB replica set, including transactions, not mocks. CI runs it with the client's lint and build on every pull request.
