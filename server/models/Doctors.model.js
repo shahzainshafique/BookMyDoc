@@ -22,6 +22,11 @@ const doctorSchema = mongoose.Schema({
   isVerified: {
     type: Boolean,
   },
+  // Demo accounts are wiped and recreated by the demo reset (demo/seed.js).
+  isDemo: {
+    type: Boolean,
+    default: false,
+  },
   profileImage:{
     type: String,
   },

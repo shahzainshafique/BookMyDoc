@@ -1,0 +1,128 @@
+const mongoose = require("mongoose");
+const {
+  api,
+  startDb,
+  clearDb,
+  stopDb,
+  quietConsole,
+  doctorData,
+  patientData,
+} = require("./helpers");
+const { buildDemoData } = require("../demo/demoData");
+const {
+  resetDemo,
+  DEMO_DOCTOR_EMAIL,
+  DEMO_PATIENT_EMAIL,
+} = require("../demo/seed");
+
+const Doctor = () => mongoose.model("Doctor");
+const Patient = () => mongoose.model("Patient");
+
+const dayKey = (d) => new Date(d).toISOString().slice(0, 10);
+const toMinutes = (t) => {
+  const [h, m] = t.split(":").map(Number);
+  return h * 60 + m;
+};
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+beforeAll(startDb);
+afterEach(clearDb);
+afterAll(stopDb);
+beforeEach(quietConsole);
+afterEach(() => jest.restoreAllMocks());
+
+describe("buildDemoData", () => {
+  const now = new Date("2027-03-10T15:00:00Z");
+  const data = buildDemoData(now);
+
+  test("has 8 doctors and 10 patients, led by the demo accounts", () => {
+    expect(data.doctors).toHaveLength(8);
+    expect(data.patients).toHaveLength(10);
+    expect(data.doctors[0].email).toBe(DEMO_DOCTOR_EMAIL);
+    expect(data.patients[0].email).toBe(DEMO_PATIENT_EMAIL);
+  });
+
+  test("gives the demo doctor exactly 4 appointments today", () => {
+    const today = data.doctors[0].appointments.filter(
+      (a) => dayKey(a.appointmentDate) === "2027-03-10"
+    );
+    expect(today).toHaveLength(4);
+  });
+
+  test("books every appointment inside the doctor's working hours", () => {
+    for (const doctor of data.doctors) {
+      for (const a of doctor.appointments) {
+        const day = DAYS[new Date(a.appointmentDate).getUTCDay()];
+        const slot = doctor.availableSlots.find((s) => s.dayOfWeek === day);
+        expect(slot).toBeDefined();
+        const t = toMinutes(a.appointmentTime);
+        expect(t).toBeGreaterThanOrEqual(toMinutes(slot.startTime));
+        expect(t).toBeLessThan(toMinutes(slot.endTime));
+      }
+    }
+  });
+
+  test("stores each appointment once on a doctor and once on a patient", () => {
+    const count = new Map();
+    const bump = (id) => count.set(id, (count.get(id) || 0) + 1);
+    data.doctors.forEach((d) => d.appointments.forEach((a) => bump(`d:${a.appointmentId}`)));
+    data.patients.forEach((p) => p.appointments.forEach((a) => bump(`p:${a.appointmentId}`)));
+    const ids = new Set([...count.keys()].map((k) => k.slice(2)));
+    for (const id of ids) {
+      expect(count.get(`d:${id}`)).toBe(1);
+      expect(count.get(`p:${id}`)).toBe(1);
+    }
+  });
+});
+
+describe("resetDemo", () => {
+  test("seeds verified demo accounts on an empty database", async () => {
+    const counts = await resetDemo();
+    expect(counts.doctors).toBe(8);
+    expect(counts.patients).toBe(10);
+    expect(counts.appointments).toBeGreaterThan(30);
+    const doctors = await Doctor().find({});
+    expect(doctors).toHaveLength(8);
+    doctors.forEach((d) => {
+      expect(d.isDemo).toBe(true);
+      expect(d.isVerified).toBe(true);
+    });
+  });
+
+  test("running twice leaves no duplicates", async () => {
+    await resetDemo();
+    await resetDemo();
+    expect(await Doctor().countDocuments({ isDemo: true })).toBe(8);
+    expect(await Patient().countDocuments({ isDemo: true })).toBe(10);
+  });
+
+  test("leaves real accounts unchanged", async () => {
+    await api().post("/api/doctor/signup").send(doctorData()).expect(200);
+    await api().post("/api/patient/signup").send(patientData()).expect(200);
+    const before = {
+      d: await Doctor().findOne({ email: "house@example.com" }).lean(),
+      p: await Patient().findOne({ email: "ana@example.com" }).lean(),
+    };
+    await resetDemo();
+    expect(await Doctor().findOne({ email: "house@example.com" }).lean()).toEqual(before.d);
+    expect(await Patient().findOne({ email: "ana@example.com" }).lean()).toEqual(before.p);
+  });
+
+  test("removes a real patient's appointment with a deleted demo doctor", async () => {
+    await resetDemo();
+    await api().post("/api/patient/signup").send(patientData()).expect(200);
+    const demoDoctor = await Doctor().findOne({ email: DEMO_DOCTOR_EMAIL });
+    const date = new Date("2027-03-12T00:00:00Z");
+    const withDemo = { appointmentId: "with-demo", doctor: demoDoctor._id, appointmentDate: date, appointmentTime: "10:00", appointmentLocation: "Clinic" };
+    const other = { appointmentId: "other", doctor: new mongoose.Types.ObjectId(), appointmentDate: date, appointmentTime: "11:00", appointmentLocation: "Clinic" };
+    await Patient().updateOne({ email: "ana@example.com" }, { $push: { appointments: { $each: [withDemo, other] } } });
+    await Doctor().updateOne({ _id: demoDoctor._id }, {
+      $push: { appointments: { appointmentId: "with-demo", patient: new mongoose.Types.ObjectId(), appointmentDate: date, appointmentTime: "10:00", appointmentLocation: "Clinic" } },
+    });
+
+    await resetDemo();
+
+    const ana = await Patient().findOne({ email: "ana@example.com" });
+    expect(ana.appointments.map((a) => a.appointmentId)).toEqual(["other"]);
+  });
+});
