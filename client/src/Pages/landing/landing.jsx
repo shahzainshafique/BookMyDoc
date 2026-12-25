@@ -6,6 +6,7 @@ import { Helmet } from "react-helmet";
 import Features from "../../Components/landing/features.jsx";
 import Practice from "../../Components/landing/practice.jsx";
 import Doctor from "../../Components/landing/doctor.jsx";
+import DemoButtons from "../../Components/common/DemoButtons";
 import "./landing.css";
 
 const Landing = () => {
@@ -239,6 +240,7 @@ const Landing = () => {
               />
               <span>Book an appointment</span>
             </a>
+            <DemoButtons className="mt-4" />
           </div>
           <div className="home-image11">
             <img

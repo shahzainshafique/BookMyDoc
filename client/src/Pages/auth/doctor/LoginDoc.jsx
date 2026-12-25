@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import useAuthCall from "../../../Hooks/useAuthCall";
 import { getCookie } from "../../../Helpers/cookies";
 import { useNavigate } from "react-router-dom";
+import DemoButtons from "../../../Components/common/DemoButtons";
 export default function LoginDoc() {
   const [formData, setFormData] = useState({ email: "", password: "" });
   const { loginDoctor } = useAuthCall();
@@ -48,6 +49,12 @@ export default function LoginDoc() {
             <h1 className="text-xl font-bold leading-tight tracking-tight text-gray-900 md:text-2xl light:text-white">
               Please Sign-in to proceed as Doctor!
             </h1>
+            <DemoButtons className="justify-center" />
+            <div className="flex items-center gap-3 text-sm text-gray-500">
+              <span className="flex-1 h-px bg-gray-200" />
+              or sign in
+              <span className="flex-1 h-px bg-gray-200" />
+            </div>
             <form
               className="space-y-4 md:space-y-6"
               action="#"

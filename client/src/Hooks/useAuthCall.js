@@ -117,7 +117,28 @@ const useAuthCall = () => {
         return false;
       }
     };
+    // Signs in to a seeded demo account in one click.
+    const demoLogin = async (role) => {
+      dispatch(fetchStart());
+      try {
+        const { data } = await axios.post(`${url}/api/demo/login`, { role });
+        dispatch(loginSuccess(data));
+        setCookie("authToken", data.token, data.expiresIn);
+        setCookie("userType", data.userType, data.expiresIn);
+        navigate(role === "doctor" ? "/docdash" : "/patientdash");
+        return data;
+      } catch (error) {
+        dispatch(fetchFail());
+        if (error?.response?.status === 404) {
+          toast.info("The demo isn't available on this server.", { position: "top-center" });
+        } else {
+          toast.error(error?.response?.data?.error || "Could not open the demo", { position: "top-center" });
+        }
+        return { error: true };
+      }
+    };
     return {
+      demoLogin,
       regDoctor,
       loginDoctor,
       regPatient,
