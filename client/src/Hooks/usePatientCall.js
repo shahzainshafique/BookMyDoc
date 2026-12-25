@@ -61,7 +61,7 @@ const usePatientCall = () => {
       return data;
     } catch (error) {
       console.log(error);
-      return { appointments: [] };
+      return { appointments: [], error: error?.response?.data?.error || "Couldn't load appointments" };
     }
   };
 

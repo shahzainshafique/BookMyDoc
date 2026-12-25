@@ -10,7 +10,7 @@ const nowHHMM = () => {
 // A date, then the doctor's open half-hour slots that day. Taken slots are
 // shown but can't be picked; today's slots that have already passed are hidden.
 // value: { date: "YYYY-MM-DD", time: "HH:MM" | "" }
-const SlotPicker = ({ loadSlots, value, onChange, initialDate }) => {
+const SlotPicker = ({ loadSlots, value, onChange, initialDate, refreshKey = 0 }) => {
   const today = localDayKey();
   const [slots, setSlots] = useState([]);
   const [status, setStatus] = useState("idle"); // idle | loading | ready | error
@@ -35,9 +35,10 @@ const SlotPicker = ({ loadSlots, value, onChange, initialDate }) => {
     return () => {
       cancelled = true;
     };
-    // loadSlots is recreated by its hook on every render; reload only when the day changes.
+    // loadSlots is recreated by its hook on every render; reload when the day
+    // changes or the caller bumps refreshKey (after a booking or a "taken" error).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [date]);
+  }, [date, refreshKey]);
 
   useEffect(() => {
     if (!value.date && initialDate) onChange({ date: initialDate, time: "" });
@@ -109,6 +110,7 @@ SlotPicker.propTypes = {
   value: PropTypes.shape({ date: PropTypes.string, time: PropTypes.string }).isRequired,
   onChange: PropTypes.func.isRequired,
   initialDate: PropTypes.string,
+  refreshKey: PropTypes.number,
 };
 
 export default SlotPicker;

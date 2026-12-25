@@ -95,11 +95,14 @@ React (Vite, Redux)  →  Express API  →  Mongoose  →  MongoDB (Atlas)
 cd server && npm test        # Jest + Supertest against an in-memory MongoDB replica set
 cd client && npm run lint
 cd client && npm run build
+cd e2e && npm ci && npx playwright install chromium && npx playwright test
 ```
+
+The browser tests (`e2e/`) start a fresh in-memory MongoDB and the API in demo mode, open the app in Chromium and walk the patient's book, reschedule and cancel flows. They need the server's and client's `npm ci` done first.
 
 The server tests download a MongoDB binary on first run. To use one you already have, set `MONGOMS_SYSTEM_BINARY=/path/to/mongod`.
 
-GitHub Actions (`.github/workflows/ci.yml`) runs all three on every pull request and on pushes to `main`.
+GitHub Actions (`.github/workflows/ci.yml`) runs all four on every pull request and on pushes to `main`.
 
 ## How sign-in works
 

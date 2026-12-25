@@ -226,7 +226,7 @@ describe("appointments", () => {
       .set("Authorization", token)
       .send({ appointmentId, patientId: guest._id, doctorId: doctor._id })
       .expect(200);
-    expect(res.body.cancellationFee).toBe(10);
+    expect(res.body).not.toHaveProperty("cancellationFee");
 
     const d = await Doctor.findById(doctor._id);
     const p = await Patient.findById(guest._id);

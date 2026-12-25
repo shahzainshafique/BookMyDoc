@@ -41,6 +41,7 @@ const AddAppointment = () => {
   const [patients, setPatients] = useState([]);
   const [suggestions, setSuggestions] = useState([]); // To track matching suggestions
   const [slot, setSlot] = useState({ date: localDayKey(), time: "" });
+  const [slotRefresh, setSlotRefresh] = useState(0);
   // Appointment form hooks
   const {
     register,
@@ -138,6 +139,8 @@ const AddAppointment = () => {
       });
       if (result?.error) {
         toast.error(result.error, { position: "top-center" });
+        setSlot((s) => ({ ...s, time: "" }));
+        setSlotRefresh((n) => n + 1);
         return;
       }
       toast.success("Appointment Created!", {
@@ -154,7 +157,8 @@ const AddAppointment = () => {
       resetAppointment();
       setPatientName("");
       setPatientId("");
-      setSlot({ date: localDayKey(), time: "" });
+      setSlot((s) => ({ ...s, time: "" }));
+      setSlotRefresh((n) => n + 1);
     },
     [currentUser, patientId, slot, createAppointment, resetAppointment]
   );
@@ -256,6 +260,7 @@ const AddAppointment = () => {
                   loadSlots={(date) => getSlots(date)}
                   value={slot}
                   onChange={setSlot}
+                  refreshKey={slotRefresh}
                 />
               </div>
               <Field

@@ -1,5 +1,5 @@
 import { RxDashboard, RxCalendar } from "react-icons/rx";
-import { useNavigate, useLocation } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { deleteCookie } from "../../../../Helpers/cookies";
 import { logoutSuccess } from "../../../../Features/authSlice";
@@ -28,18 +28,18 @@ const PatSidebar = () => {
   return (
     <div className="flex flex-col justify-between w-64 h-screen space-y-1 m-3 bg-white">
       <div>
-        {navigation.map((nav, index) => (
-          <div
-            key={index}
-            tabIndex="0"
-            onClick={() => navigate(nav.url)}
+        {navigation.map((nav) => (
+          <Link
+            key={nav.url}
+            to={nav.url}
+            aria-current={location.pathname === nav.url ? "page" : undefined}
             className={`flex flex-row items-center p-5 hover:bg-gray-100 rounded-3xl font-semibold font-sans space-x-3 cursor-pointer ${
               location.pathname === nav.url ? "bg-gray-100" : ""
             }`}
           >
-            <span className="text-2xl">{nav.icon}</span>
+            <span className="text-2xl" aria-hidden="true">{nav.icon}</span>
             <span>{nav.name}</span>
-          </div>
+          </Link>
         ))}
       </div>
       <button

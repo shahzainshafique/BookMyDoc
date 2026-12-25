@@ -374,7 +374,6 @@ exports.cancelAppointment = async (req, res) => {
 
   try {
     const { appointmentId, patientId } = req.body;
-    const cancellationTime = new Date();
     // Validate inputs
     if (
       !appointmentId ||
@@ -428,37 +427,12 @@ exports.cancelAppointment = async (req, res) => {
       );
     }
 
-    // Calculate cancellation fee
-    const appointment = doctorUpdate.appointments.find(
-      (appt) => appt.appointmentId === appointmentId
-    );
-
-    if (!appointment) {
-      throw new Error("Appointment details not found in Doctor's record");
-    }
-
-    const appointmentDateTime = new Date(appointment.appointmentDate);
-    appointmentDateTime.setHours(...appointment.appointmentTime.split(":"));
-
-    const hoursUntilAppointment =
-      (appointmentDateTime - cancellationTime) / (1000 * 60 * 60);
-
-    let cancellationFee = 0;
-    if (hoursUntilAppointment < 1) {
-      cancellationFee = 50;
-    } else if (hoursUntilAppointment < 24) {
-      cancellationFee = 25;
-    } else {
-      cancellationFee = 10;
-    }
-
     // Commit the transaction
     await session.commitTransaction();
     session.endSession();
 
     return res.status(200).json({
       message: "Appointment cancelled successfully",
-      cancellationFee,
     });
   } catch (error) {
     // Abort the transaction in case of an error

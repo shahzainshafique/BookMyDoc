@@ -181,181 +181,109 @@ exports.getPatientAppointments = async (req, res) => {
   }
 };
 
-exports.cancelAppointment = async (req, res) => {
+const CLOSED = ["cancelled", "completed"];
+const MESSAGES = {
+  invalid: "Missing or invalid appointment details",
+  notFound: "Appointment not found",
+  closed: "This appointment can't be changed any more",
+};
+
+// Finds one of the signed-in patient's own appointments with that doctor.
+// Returns { appointment } or { status, error } to send back.
+const findOwnAppointment = async (patientId, doctorId, appointmentId) => {
+  if (
+    typeof appointmentId !== "string" ||
+    !appointmentId ||
+    !mongoose.Types.ObjectId.isValid(doctorId)
+  ) {
+    return { status: 400, error: MESSAGES.invalid };
+  }
+  const patient = await Patient.findOne(
+    {
+      _id: patientId,
+      appointments: { $elemMatch: { appointmentId, doctor: new mongoose.Types.ObjectId(doctorId) } },
+    },
+    { "appointments.$": 1 }
+  );
+  if (!patient) return { status: 404, error: MESSAGES.notFound };
+  const appointment = patient.appointments[0];
+  if (CLOSED.includes(appointment.appointmentStatus)) {
+    return { status: 409, error: MESSAGES.closed };
+  }
+  return { appointment };
+};
+
+// Applies the same change to the patient's and the doctor's copy, in one
+// transaction, only while the appointment is still open on both.
+const updateBothCopies = async (patientId, doctorId, appointmentId, changes) => {
+  const open = { appointmentId, appointmentStatus: { $nin: CLOSED } };
   const session = await mongoose.startSession();
-  session.startTransaction();
+  try {
+    let changed = false;
+    await session.withTransaction(async () => {
+      const patientUpdate = await Patient.updateOne(
+        { _id: patientId, appointments: { $elemMatch: open } },
+        { $set: changes },
+        { session }
+      );
+      const doctorUpdate = await Doctor.updateOne(
+        { _id: doctorId, appointments: { $elemMatch: open } },
+        { $set: changes },
+        { session }
+      );
+      // Matched, not modified: moving an appointment to the time it already
+      // has changes nothing, and is still fine.
+      changed = patientUpdate.matchedCount === 1 && doctorUpdate.matchedCount === 1;
+      if (!changed) throw new Error("not changed");
+    }).catch((error) => {
+      if (error.message !== "not changed") throw error;
+    });
+    return changed;
+  } finally {
+    session.endSession();
+  }
+};
+
+exports.cancelAppointment = async (req, res) => {
   try {
     const patientId = req.user.id;
-    const { appointmentId, doctorId } = req.body;
-    const cancellationTime = new Date();
+    const { appointmentId, doctorId } = req.body || {};
+    const found = await findOwnAppointment(patientId, doctorId, appointmentId);
+    if (found.error) return res.status(found.status).send({ error: found.error });
 
-    if (
-      !appointmentId ||
-      !mongoose.Types.ObjectId.isValid(doctorId) ||
-      !mongoose.Types.ObjectId.isValid(patientId)
-    ) {
-      throw new Error("Invalid appointment or IDs provided");
-    }
-
-    // Update the patient's copy of the appointment.
-    const patientUpdate = await Patient.findOneAndUpdate(
-      {
-        _id: new mongoose.Types.ObjectId(patientId),
-        appointments: {
-          $elemMatch: {
-            appointmentId,
-            appointmentStatus: { $nin: ["completed", "cancelled"] },
-          },
-        },
-      },
-      { $set: { "appointments.$.appointmentStatus": "cancelled" } },
-      { session, new: true }
-    );
-
-    if (!patientUpdate) {
-      throw new Error(
-        "Appointment not found, or already completed/cancelled"
-      );
-    }
-
-    // Update the doctor's copy of the appointment.
-    const doctorUpdate = await Doctor.findOneAndUpdate(
-      {
-        _id: new mongoose.Types.ObjectId(doctorId),
-        appointments: {
-          $elemMatch: {
-            appointmentId,
-            appointmentStatus: { $nin: ["completed", "cancelled"] },
-          },
-        },
-      },
-      { $set: { "appointments.$.appointmentStatus": "cancelled" } },
-      { session, new: true }
-    );
-
-    if (!doctorUpdate) {
-      throw new Error(
-        "Appointment not found on the doctor's record, or already completed/cancelled"
-      );
-    }
-
-    // Calculate cancellation fee based on notice given.
-    const appointment = patientUpdate.appointments.find(
-      (appt) => appt.appointmentId === appointmentId
-    );
-    const appointmentDateTime = new Date(appointment.appointmentDate);
-    if (appointment.appointmentTime) {
-      appointmentDateTime.setHours(...appointment.appointmentTime.split(":"));
-    }
-    const hoursUntilAppointment =
-      (appointmentDateTime - cancellationTime) / (1000 * 60 * 60);
-
-    let cancellationFee = 0;
-    if (hoursUntilAppointment < 1) {
-      cancellationFee = 50;
-    } else if (hoursUntilAppointment < 24) {
-      cancellationFee = 25;
-    } else {
-      cancellationFee = 10;
-    }
-
-    await session.commitTransaction();
-    session.endSession();
-
-    return res.status(200).send({
-      message: "Appointment cancelled successfully",
-      cancellationFee,
+    const changed = await updateBothCopies(patientId, doctorId, appointmentId, {
+      "appointments.$.appointmentStatus": "cancelled",
     });
+    if (!changed) return res.status(409).send({ error: MESSAGES.closed });
+    return res.status(200).send({ message: "Appointment cancelled successfully" });
   } catch (error) {
-    await session.abortTransaction();
-    session.endSession();
     console.error("Error cancelling appointment:", error);
-    return res
-      .status(500)
-      .send({ error: error.message || "Internal Server Error" });
+    return res.status(500).send({ error: "Internal Server Error" });
   }
 };
 
 exports.reScheduleAppointment = async (req, res) => {
-  const session = await mongoose.startSession();
-  session.startTransaction();
   try {
     const patientId = req.user.id;
-    const {
-      appointmentId,
-      doctorId,
-      newAppointmentDate,
-      newAppointmentTime,
-    } = req.body;
-
-    if (
-      !appointmentId ||
-      !mongoose.Types.ObjectId.isValid(doctorId) ||
-      !newAppointmentDate ||
-      !newAppointmentTime
-    ) {
-      throw new Error("Missing or invalid reschedule details");
-    }
+    const { appointmentId, doctorId, newAppointmentDate, newAppointmentTime } = req.body || {};
+    const found = await findOwnAppointment(patientId, doctorId, appointmentId);
+    if (found.error) return res.status(found.status).send({ error: found.error });
 
     // The new time must be an open slot; the appointment's own slot counts as open.
     const problem = await slotProblem(doctorId, newAppointmentDate, newAppointmentTime, {
       ignoreAppointmentId: appointmentId,
     });
-    if (problem) {
-      await session.abortTransaction();
-      session.endSession();
-      return res.status(problem.status).send({ error: problem.error });
-    }
+    if (problem) return res.status(problem.status).send({ error: problem.error });
 
-    const patientUpdate = await Patient.findOneAndUpdate(
-      {
-        _id: new mongoose.Types.ObjectId(patientId),
-        "appointments.appointmentId": appointmentId,
-      },
-      {
-        $set: {
-          "appointments.$.appointmentDate": new Date(newAppointmentDate),
-          "appointments.$.appointmentTime": newAppointmentTime,
-          "appointments.$.appointmentStatus": "rescheduled",
-        },
-      },
-      { session, new: true }
-    );
-
-    if (!patientUpdate) {
-      throw new Error("Appointment not found for the patient");
-    }
-
-    const doctorUpdate = await Doctor.findOneAndUpdate(
-      {
-        _id: new mongoose.Types.ObjectId(doctorId),
-        "appointments.appointmentId": appointmentId,
-      },
-      {
-        $set: {
-          "appointments.$.appointmentDate": new Date(newAppointmentDate),
-          "appointments.$.appointmentTime": newAppointmentTime,
-          "appointments.$.appointmentStatus": "rescheduled",
-        },
-      },
-      { session, new: true }
-    );
-
-    if (!doctorUpdate) {
-      throw new Error("Appointment not found for the doctor");
-    }
-
-    await session.commitTransaction();
-    session.endSession();
-    return res
-      .status(200)
-      .send({ message: "Appointment rescheduled successfully" });
+    const changed = await updateBothCopies(patientId, doctorId, appointmentId, {
+      "appointments.$.appointmentDate": new Date(`${newAppointmentDate}T00:00:00Z`),
+      "appointments.$.appointmentTime": newAppointmentTime,
+      "appointments.$.appointmentStatus": "rescheduled",
+    });
+    if (!changed) return res.status(409).send({ error: MESSAGES.closed });
+    return res.status(200).send({ message: "Appointment rescheduled successfully" });
   } catch (error) {
-    await session.abortTransaction();
-    session.endSession();
     console.error("Error rescheduling appointment:", error);
-    return res
-      .status(500)
-      .send({ error: error.message || "Internal Server Error" });
+    return res.status(500).send({ error: "Internal Server Error" });
   }
 };
