@@ -53,6 +53,7 @@ const DocTodayApp = () => {
   const [isRescheduleModalOpen, setIsRescheduleModalOpen] = useState(false);
   const [selectedAppointment, setSelectedAppointment] = useState(null);
   const [slot, setSlot] = useState({ date: "", time: "" });
+  const [slotRefresh, setSlotRefresh] = useState(0);
 
   const columns = [
     { Header: "Patient's Name", accessor: "name" },
@@ -120,6 +121,8 @@ const DocTodayApp = () => {
 
     if (rescheduleRes?.error) {
       toast.error(rescheduleRes.error, { position: "top-center" });
+      setSlot((s) => ({ ...s, time: "" }));
+      setSlotRefresh((n) => n + 1);
       return;
     }
     toast.success("Appointment Rescheduled Successfully!", {
@@ -210,6 +213,7 @@ const DocTodayApp = () => {
               loadSlots={(date) => getSlots(date, selectedAppointment.appointmentId)}
               value={slot}
               onChange={setSlot}
+              refreshKey={slotRefresh}
             />
           )}
           <button

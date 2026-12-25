@@ -41,6 +41,7 @@ const PatientDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [selectedDoctor, setSelectedDoctor] = useState(null);
   const [slot, setSlot] = useState({ date: "", time: "" });
+  const [slotRefresh, setSlotRefresh] = useState(0);
 
   const {
     register,
@@ -99,6 +100,8 @@ const PatientDashboard = () => {
     const res = await bookAppointment(body);
     if (res?.error) {
       toast.error(res.error, toastOptions);
+      setSlot((s) => ({ ...s, time: "" }));
+      setSlotRefresh((n) => n + 1);
       return;
     }
     toast.success("Appointment booked!", toastOptions);
@@ -189,6 +192,7 @@ const PatientDashboard = () => {
               loadSlots={(date) => getSlots(selectedDoctor._id, date)}
               value={slot}
               onChange={setSlot}
+              refreshKey={slotRefresh}
             />
           )}
           <Field
