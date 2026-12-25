@@ -90,7 +90,7 @@ describe("appointments", () => {
     const date = h.futureDate();
     await createAppointment(token, { patientId: guest._id, appointmentDate: date }).expect(201);
     const res = await createAppointment(token, { patientId: guest._id, appointmentDate: date }).expect(400);
-    expect(res.body.error).toBe("Doctor is already booked at this time");
+    expect(res.body.error).toBe("That time is already booked");
   });
 
   test("rejects an unknown or invalid patient", async () => {

@@ -22,6 +22,8 @@ const bookDirect = (doctorId, day, time) =>
 
 test("a patient sees a doctor's day, with booked times taken", async () => {
   const { doctor } = await h.signUpAndLoginDoctor();
+  // No hours set, like accounts from before working hours: Mon-Fri 09:00-17:00.
+  await mongoose.model("Doctor").updateOne({ _id: doctor._id }, { availableSlots: [] });
   const { token } = await h.signUpAndLoginPatient();
   const day = nextMonday();
   await bookDirect(doctor._id, day, "10:00");

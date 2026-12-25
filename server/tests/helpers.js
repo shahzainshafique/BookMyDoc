@@ -9,6 +9,10 @@ const app = require("../app");
 
 let replSet;
 
+const ALL_WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map(
+  (dayOfWeek) => ({ dayOfWeek, startTime: "00:00", endTime: "23:30" })
+);
+
 // Transactions need a replica set, so tests run against a one-node set.
 // Set MONGOMS_SYSTEM_BINARY to use a local mongod instead of a download.
 const startDb = async () => {
@@ -63,7 +67,9 @@ const signUpAndLoginDoctor = async (overrides = {}) => {
   await api().post("/api/doctor/signup").send(data).expect(200);
   await mongoose.model("Doctor").updateOne(
     { email: data.email.toLowerCase() },
-    { $set: { isVerified: true } }
+    // Open every day, all day, so tests that aren't about working hours
+    // can book any half-hour slot.
+    { $set: { isVerified: true, availableSlots: ALL_WEEK } }
   );
   const res = await api()
     .post("/api/doctor/login")

@@ -6,6 +6,7 @@ const { v4: uuidv4 } = require("uuid");
 const { signToken } = require("../middleware/auth");
 const { saveFile, deleteFile } = require("../config/fileStore");
 const { parseDayKey, daySlots } = require("../lib/schedule");
+const { slotProblem } = require("../lib/bookingCheck");
 const fs = require("fs");
 const path = require("path");
 
@@ -459,6 +460,18 @@ exports.rescheduleAppointment = async (req, res) => {
       newAppointmentTime,
     } = req.body;
 
+    if (!mongoose.Types.ObjectId.isValid(patientId) || !parseDayKey(oldAppointmentDate)) {
+      return res.status(400).send({ error: "Invalid date or time" });
+    }
+    // The new time must be an open slot; the appointment's own slot counts as open.
+    const current = await Doctor.findOne(
+      { _id: doctorId },
+      { appointments: { $elemMatch: { appointmentDate: new Date(oldAppointmentDate), appointmentTime: oldAppointmentTime } } }
+    );
+    const ignoreAppointmentId = current && current.appointments[0] && current.appointments[0].appointmentId;
+    const problem = await slotProblem(doctorId, newAppointmentDate, newAppointmentTime, { ignoreAppointmentId });
+    if (problem) return res.status(problem.status).send({ error: problem.error });
+
     const session = await mongoose.startSession();
     session.startTransaction();
     try {
@@ -544,37 +557,9 @@ exports.createDocAppointment = async (req, res) => {
     // Generate a unique appointment ID
     const appointmentId = uuidv4();
 
-    // Start the timer
-    const startTime = new Date();
-
-    // Check for conflicting appointments in the Doctor's collection
-    const conflictingAppointment = await Doctor.aggregate([
-      {
-        $match: {
-          _id: new mongoose.Types.ObjectId(doctorId),
-        },
-      },
-      {
-        $unwind: "$appointments",
-      },
-      {
-        $match: {
-          "appointments.appointmentDate": new Date(appointmentDate),
-          "appointments.appointmentTime": appointmentTime,
-        },
-      },
-    ]);
-
-    // End the timer
-    const endTime = new Date();
-    const timeTaken = endTime - startTime;
-    console.log(`Aggregation pipeline took ${timeTaken}ms to execute`);
-
-    if (conflictingAppointment.length > 0) {
-      return res.status(400).send({
-        error: "Doctor is already booked at this time",
-      });
-    }
+    // Only open slots inside the doctor's working hours can be booked.
+    const problem = await slotProblem(doctorId, appointmentDate, appointmentTime);
+    if (problem) return res.status(problem.status).send({ error: problem.error });
 
     // Begin transaction
     const session = await mongoose.startSession();
@@ -620,7 +605,7 @@ exports.createDocAppointment = async (req, res) => {
       session.endSession();
 
       return res.status(201).send({
-        message: `Appointment booked successfully in ${timeTaken}ms`,
+        message: "Appointment booked successfully",
         appointment: {
           appointmentId,
           doctor: doctorId,
