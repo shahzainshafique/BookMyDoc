@@ -1,152 +1,136 @@
 import { useState } from "react";
-
-import { object, string, number } from "yup";
-import { yupResolver } from "@hookform/resolvers/yup";
+import { Link } from "react-router-dom";
 import { useForm } from "react-hook-form";
+import { yupResolver } from "@hookform/resolvers/yup";
 
-import StepCounter from "./StepCounter";
 import Field from "../common/Field";
-import { fields } from "../../Constants/data";
-
-import useAuthcall from "../../Hooks/useAuthCall";
 import WorkingHoursEditor from "../common/WorkingHoursEditor";
-import { DEFAULT_HOURS, formatHours, hoursProblem } from "../../Helpers/hours";
+import AuthLayout from "../auth/AuthLayout";
+import FormAlert from "../auth/FormAlert";
+import useAuthCall from "../../Hooks/useAuthCall";
+import useRedirectIfSignedIn from "../../Hooks/useRedirectIfSignedIn";
+import { DOCTOR_STEPS, doctorSignupSchema } from "../../Helpers/forms";
+import { DEFAULT_HOURS, compactHours, hoursProblem } from "../../Helpers/hours";
 
+const SUBTITLES = [
+  "Patients see your name and specialty when they look for a doctor.",
+  "Patients can only book inside these hours. You can change them later.",
+  "You'll confirm this email with a 4-digit code.",
+];
 
+// Doctor sign-up in three steps, one react-hook-form form: each step checks
+// its own fields with trigger() before moving on, and the last step submits.
 const StepForm = () => {
-  const [formStep, setFormStep] = useState(1);
+  useRedirectIfSignedIn("doctor");
+  const { regDoctor } = useAuthCall();
+  const [step, setStep] = useState(0);
   const [hours, setHours] = useState(DEFAULT_HOURS);
-  const { regDoctor } = useAuthcall();
-  const schema = [ object().shape({
-    firstname: string()
-      .max(20, "Maximum 20 characters!")
-      .required("First Name is required!"),
-    lastname: string()
-      .max(20, "Maximum 20 characters!")
-      .required("Last Name is required!"),
-    phone: number().required("Phone number is required!"),
-    specialization: string().required("Specialization is required!"),
-    clinic: string().required("Clinic is required!"),
-  }), object().shape({
-    email: string().email().required("Email is required!"),
-    password: string().required().min(8,"Password should be of minimum 8 characters")
-  }),object().shape({
-    email: string().email().required("Email is required!"),
-    password: string().required().min(8,"Password should be of minimum 8 characters")
-  })];
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    trigger,
+    getValues,
+    setError,
+    formState: { errors, isSubmitting },
   } = useForm({
-    resolver: yupResolver(schema[formStep-1])
-    , defaultValues:{
-    firstname: "",
-    lastname: "",
-    phone: "",
-    specialization: "",
-    clinic: "",
-    email: "",
-    password: ""
-    },
+    resolver: yupResolver(doctorSignupSchema),
+    mode: "onTouched",
+    defaultValues: { firstname: "", lastname: "", specialization: "", email: "", password: "", confirmPassword: "" },
   });
 
-  const renderFields = (step) => {
-    return fields.map((field, index) => {
-      if (field.step === step) {
-        return (
-          <Field
-            key={index}
-            label={field.label}
-            placeholder={field.placeholder}
-            type={field.type}
-            regVal={field.name}
-            register={register}
-            errors={errors}
-            disabled={field.disabled}
-          />
-        );
-      }
-    });
-  };
-  
-  
+  const last = step === DOCTOR_STEPS.length - 1;
 
-  const handleNextStep = async (data) => {
-    if (formStep === 1 && hoursProblem(hours)) return;
-    if(formStep<3){
-    setFormStep((prevStep) => prevStep + 1);
-    }
-    if(formStep == 3){
-      console.log(data);
-      
-      const signUpRes = await regDoctor({ ...data, availableSlots: hours });
-      console.log(signUpRes);
-    }
-    
+  const next = async () => {
+    const ok = await trigger(DOCTOR_STEPS[step].fields);
+    if (!ok || (step === 1 && hoursProblem(hours))) return;
+    setStep((s) => s + 1);
   };
 
-  const handlePreviousStep = () => {
-    setFormStep((prevStep) => prevStep - 1);
+  const onSubmit = async ({ firstname, lastname, specialization, email, password }) => {
+    const res = await regDoctor({ firstname, lastname, specialization, email, password, availableSlots: hours });
+    if (res?.error) setError("root.server", { message: res.error });
   };
 
-  
+  const field = (name, label, props = {}) => (
+    <Field name={name} label={label} regVal={name} register={register} errors={errors} {...props} />
+  );
+
+  const { firstname, lastname, specialization } = getValues();
+
   return (
-    <section className="bg-gray-50">
-      <div className="flex space-y-4 flex-col items-center my-5 px-6 py-8 mx-auto md:h-screen lg:py-0">
-        <StepCounter currentStep={formStep} setFormStep={setFormStep} />
+    <AuthLayout role="doctor" mode="signup" title={DOCTOR_STEPS[step].title} subtitle={SUBTITLES[step]} wide={step === 1}>
+      <ol className="flex gap-2 mb-5" aria-label="Sign-up steps">
+        {DOCTOR_STEPS.map((s, i) => (
+          <li
+            key={s.title}
+            aria-current={i === step ? "step" : undefined}
+            className={`h-9 px-4 rounded-full text-[13px] font-semibold flex items-center gap-2 ${
+              i === step ? "bg-forest text-white" : i < step ? "bg-sage text-forest" : "bg-white text-forest-400"
+            }`}
+          >
+            <span className="tabular-nums">{i + 1}</span>
+            <span className={i === step ? "" : "hidden sm:inline"}>{s.title}</span>
+          </li>
+        ))}
+      </ol>
 
-        <div className="w-full flex-row space-x-9 bg-white rounded-lg shadow light:border md:mt-0 sm:max-w-md xl:p-0 light:bg-gray-800 light:border-gray-700">
-          <div className="w-full p-6 space-y-4 md:space-y-6 sm:p-8">
-            <h1 className="text-xl font-bold leading-tight tracking-tight text-gray-900 md:text-2xl light:text-white">
-              {formStep === 1
-                ? "Please enter personal details"
-                : formStep === 2
-                ? "Please enter additional details"
-                : "Please review the details"}
-            </h1>
-            <form
-              className="space-y-4 md:space-y-6 flex flex-col items-center justify-center"
-              onSubmit={handleSubmit(handleNextStep)}
-            >
-              <div className="grid grid-cols-2 gap-4 mb-4">
-                {formStep === 1 && renderFields(1)}
-                {formStep === 2 && renderFields(2)}
-                {formStep === 3 && renderFields(3)}
-              </div>
-              {formStep === 1 && <WorkingHoursEditor value={hours} onChange={setHours} />}
-              {formStep === 3 && (
-                <p className="w-full text-sm text-gray-700">
-                  <span className="font-medium">Working hours:</span> {formatHours(hours)}
-                </p>
-              )}
+      <form
+        onSubmit={last ? handleSubmit(onSubmit) : (e) => (e.preventDefault(), next())}
+        noValidate
+        className="rounded-[28px] bg-white p-6 sm:p-7 flex flex-col gap-4"
+      >
+        <FormAlert message={errors.root?.server?.message} />
 
-              <div className="flex justify-between w-full">
-                {formStep > 1 && formStep < 3 && (
-                  <button
-                    type="submit"
-                    onClick={handlePreviousStep}
-                    className="w-full text-black border border-black mx-5 bg-white hover:bg-blue-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center "
-                  >
-                    Previous
-                  </button>
-                )}
-
-                <button
-                  type="submit"
-                  className="w-full text-white bg-primary-600 hover:bg-primary-700 focus:ring-4 focus:outline-none focus:ring-primary-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center light:bg-primary-600 light:hover:bg-primary-700 light:focus:ring-primary-800"
-                >
-                  {formStep === 3 ? "Submit" : "Save and Next"}
-                </button>
-              </div>
-                  {formStep === 1 ?  <p className="text-sm font-light text-gray-500 light:text-gray-400">
-                          Already have an account? <a href="logindoc" className="font-medium text-primary-600 hover:underline light:text-primary-500">Login here</a>
-                      </p>:""}
-            </form>
+        <div className={step === 0 ? "flex flex-col gap-4" : "hidden"}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {field("firstname", "First name", { type: "text", autoComplete: "given-name" })}
+            {field("lastname", "Last name", { type: "text", autoComplete: "family-name" })}
           </div>
+          {field("specialization", "Specialty", { type: "text", placeholder: "e.g. Cardiology" })}
         </div>
-      </div>
-    </section>
+
+        {step === 1 && <WorkingHoursEditor value={hours} onChange={setHours} />}
+
+        <div className={last ? "flex flex-col gap-4" : "hidden"}>
+          <div className="rounded-2xl bg-sage-50 px-4 py-3 text-[14px]">
+            <div className="font-semibold">
+              Dr. {firstname} {lastname}, {specialization}
+            </div>
+            <div className="text-forest-600 mt-0.5">{compactHours(hours) || "No working hours set"}</div>
+          </div>
+          {field("email", "Email", { type: "email", autoComplete: "email", placeholder: "you@clinic.com" })}
+          {field("password", "Password", { type: "password", autoComplete: "new-password", placeholder: "At least 8 characters" })}
+          {field("confirmPassword", "Password again", { type: "password", autoComplete: "new-password" })}
+        </div>
+
+        <div className="flex gap-2 mt-1">
+          {step > 0 && (
+            <button
+              type="button"
+              onClick={() => setStep((s) => s - 1)}
+              className="h-12 px-6 rounded-full bg-sage-100 text-sm font-semibold hover:bg-sage-200"
+            >
+              Back
+            </button>
+          )}
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className={`flex-1 h-12 rounded-full text-white text-sm font-semibold disabled:opacity-60 ${
+              last ? "bg-coral hover:bg-coral-600" : "bg-forest hover:bg-forest-800"
+            }`}
+          >
+            {last ? (isSubmitting ? "Creating your account…" : "Create account") : "Continue"}
+          </button>
+        </div>
+      </form>
+      <p className="mt-5 text-center text-[14.5px] text-forest-600">
+        Already have an account?{" "}
+        <Link to="/logindoc" className="font-semibold text-forest underline underline-offset-4 decoration-coral">
+          Sign in
+        </Link>
+      </p>
+    </AuthLayout>
   );
 };
 

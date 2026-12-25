@@ -58,7 +58,7 @@ npm run dev
 
 With `DEMO_MODE=true` in `server/.env`, the app runs as a public showcase:
 
-- "Try as doctor" and "Try as patient" buttons on the landing and login pages sign straight into demo accounts, with no signup or email code.
+- "Try the demo as a doctor" and "Try the demo as a patient" buttons on the landing and login pages sign straight into demo accounts, with no signup or email code.
 - The server creates the demo data on first start: 8 doctors, 10 patients and their appointments, dated around today. Every day at 03:00 UTC it wipes and recreates the demo accounts, so visitors' changes don't pile up. Accounts that aren't demo accounts are never touched.
 - `npm run seed` (in `server/`) resets the demo data on demand.
 

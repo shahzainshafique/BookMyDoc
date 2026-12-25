@@ -2,7 +2,7 @@ import PropTypes from "prop-types";
 import { WEEK, HALF_HOURS, hoursProblem } from "../../Helpers/hours";
 
 const selectClass =
-  "bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg p-1.5 disabled:opacity-40";
+  "h-10 pl-3 pr-8 rounded-full bg-sage-50 ring-1 ring-inset ring-sage-300 border-0 text-forest text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-forest disabled:opacity-40";
 
 // One row per weekday: open or closed, and from-to times in 30-minute steps.
 const WorkingHoursEditor = ({ value, onChange }) => {
@@ -23,18 +23,22 @@ const WorkingHoursEditor = ({ value, onChange }) => {
   const problem = hoursProblem(value);
 
   return (
-    <fieldset className="w-full space-y-2" data-testid="hours-editor">
-      <legend className="block mb-2 text-sm font-medium text-gray-900">Working hours</legend>
+    <fieldset className="w-full space-y-1.5" data-testid="hours-editor">
+      <legend className="block mb-2 text-sm font-semibold text-forest">Working hours</legend>
       {WEEK.map((day) => {
         const slot = byDay[day];
         return (
-          <div key={day} className="flex items-center gap-3 text-sm">
-            <label className="flex items-center gap-2 w-32">
+          <div
+            key={day}
+            className={`flex flex-wrap items-center gap-x-3 gap-y-2 text-sm rounded-2xl px-3 py-2 ${slot ? "bg-sage-50" : ""}`}
+          >
+            <label className="flex items-center gap-2.5 w-32 font-medium cursor-pointer">
               <input
                 type="checkbox"
                 checked={Boolean(slot)}
                 onChange={(e) => update(day, { open: e.target.checked })}
                 aria-label={`Open on ${day}`}
+                className="h-4 w-4 accent-forest"
               />
               {day}
             </label>
@@ -49,7 +53,7 @@ const WorkingHoursEditor = ({ value, onChange }) => {
                 <option key={t}>{t}</option>
               ))}
             </select>
-            <span className="text-gray-500">to</span>
+            <span className="text-forest-400">to</span>
             <select
               className={selectClass}
               disabled={!slot}
@@ -64,7 +68,7 @@ const WorkingHoursEditor = ({ value, onChange }) => {
           </div>
         );
       })}
-      {problem && <p className="text-sm text-red-600">{problem}</p>}
+      {problem && <p className="text-sm text-coral-600" role="alert">{problem}</p>}
     </fieldset>
   );
 };

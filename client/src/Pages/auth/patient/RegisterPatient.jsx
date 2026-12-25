@@ -1,160 +1,78 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { useForm } from "react-hook-form";
+import { yupResolver } from "@hookform/resolvers/yup";
+import { toast } from "react-toastify";
+
+import Field from "../../../Components/common/Field";
+import AuthLayout from "../../../Components/auth/AuthLayout";
+import FormAlert from "../../../Components/auth/FormAlert";
 import useAuthCall from "../../../Hooks/useAuthCall";
+import useRedirectIfSignedIn from "../../../Hooks/useRedirectIfSignedIn";
+import { patientSignupSchema } from "../../../Helpers/forms";
 
 const RegisterPatient = () => {
+  useRedirectIfSignedIn("patient");
   const navigate = useNavigate();
-  const [formData, setFormData] = useState({
-    firstname: "",
-    lastname: "",
-    phonenumber: "",
-    email: "",
-    password: "",
+  const { regPatient } = useAuthCall();
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: yupResolver(patientSignupSchema),
+    defaultValues: { firstname: "", lastname: "", phonenumber: "", email: "", password: "" },
   });
 
-  const { regPatient } = useAuthCall();
-
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const response = await regPatient(formData);
-    if (response && !response.error) {
-      setSuccess("Signup successful! Redirecting to login...");
-      setError("");
-      setTimeout(() => navigate("/patient/login"), 1200);
-    } else {
-      setError(response?.error || "Signup failed. Please try again.");
-      setSuccess("");
+  const onSubmit = async (values) => {
+    const res = await regPatient(values);
+    if (res?.error) {
+      setError("root.server", { message: res.error });
+      return;
     }
+    toast.success("Account created. Sign in to book your first visit.", { position: "top-center" });
+    navigate("/patient/login");
   };
+
+  const field = (name, label, props = {}) => (
+    <Field name={name} label={label} regVal={name} register={register} errors={errors} {...props} />
+  );
 
   return (
-    <div className="max-w-md mx-auto mt-10">
-      <h2 className="text-2xl font-bold mb-4">Patient Sign Up</h2>
-      {error && <p className="text-red-500">{error}</p>}
-      {success && <p className="text-green-500">{success}</p>}
+    <AuthLayout
+      role="patient"
+      mode="signup"
+      title="Create your account"
+      subtitle="It takes a minute, and you can book straight after."
+    >
       <form
-        onSubmit={handleSubmit}
-        className="bg-white shadow-md rounded px-8 pt-6 pb-8 mb-4"
+        onSubmit={handleSubmit(onSubmit)}
+        noValidate
+        className="rounded-[28px] bg-white p-6 sm:p-7 flex flex-col gap-4"
       >
-        <div className="mb-4">
-          <label
-            className="block text-gray-700 text-sm font-bold mb-2"
-            htmlFor="firstname"
-          >
-            First Name
-          </label>
-          <input
-            type="text"
-            name="firstname"
-            id="firstname"
-            value={formData.firstname}
-            onChange={handleChange}
-            required
-            className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-          />
+        <FormAlert message={errors.root?.server?.message} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          {field("firstname", "First name", { type: "text", autoComplete: "given-name" })}
+          {field("lastname", "Last name", { type: "text", autoComplete: "family-name" })}
         </div>
-
-        <div className="mb-4">
-          <label
-            className="block text-gray-700 text-sm font-bold mb-2"
-            htmlFor="lastname"
-          >
-            Last Name
-          </label>
-          <input
-            type="text"
-            name="lastname"
-            id="lastname"
-            value={formData.lastname}
-            onChange={handleChange}
-            required
-            className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-          />
-        </div>
-
-        <div className="mb-4">
-          <label
-            className="block text-gray-700 text-sm font-bold mb-2"
-            htmlFor="phonenumber"
-          >
-            Phone Number
-          </label>
-          <input
-            type="tel"
-            name="phonenumber"
-            id="phonenumber"
-            value={formData.phonenumber}
-            onChange={handleChange}
-            required
-            className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-          />
-        </div>
-
-        <div className="mb-4">
-          <label
-            className="block text-gray-700 text-sm font-bold mb-2"
-            htmlFor="email"
-          >
-            Email
-          </label>
-          <input
-            type="email"
-            name="email"
-            id="email"
-            value={formData.email}
-            onChange={handleChange}
-            required
-            className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-          />
-        </div>
-
-        <div className="mb-4">
-          <label
-            className="block text-gray-700 text-sm font-bold mb-2"
-            htmlFor="password"
-          >
-            Password
-          </label>
-          <input
-            type="password"
-            name="password"
-            id="password"
-            value={formData.password}
-            onChange={handleChange}
-            required
-            className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-          />
-        </div>
-
-        <div className="flex items-center justify-between">
-          <button
-            type="submit"
-            className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline"
-          >
-            Sign Up
-          </button>
-        </div>
-        <p className="text-sm text-gray-600 mt-4">
-          Already have an account?{" "}
-          <a
-            href="/patient/login"
-            className="font-medium text-blue-600 hover:underline"
-          >
-            Login here
-          </a>
-        </p>
+        {field("phonenumber", "Phone", { type: "tel", autoComplete: "tel", placeholder: "0300 1234567" })}
+        {field("email", "Email", { type: "email", autoComplete: "email", placeholder: "you@example.com" })}
+        {field("password", "Password", { type: "password", autoComplete: "new-password", placeholder: "At least 8 characters" })}
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className="mt-1 h-12 rounded-full bg-coral text-white text-sm font-semibold hover:bg-coral-600 disabled:opacity-60"
+        >
+          {isSubmitting ? "Creating your account…" : "Create account"}
+        </button>
       </form>
-    </div>
+      <p className="mt-5 text-center text-[14.5px] text-forest-600">
+        Already have an account?{" "}
+        <Link to="/patient/login" className="font-semibold text-forest underline underline-offset-4 decoration-coral">
+          Sign in
+        </Link>
+      </p>
+    </AuthLayout>
   );
 };
 
