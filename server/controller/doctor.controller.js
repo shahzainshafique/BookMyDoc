@@ -276,16 +276,21 @@ const isDayKey = (value) =>
   /^\d{4}-\d{2}-\d{2}$/.test(value) &&
   !isNaN(new Date(value).getTime());
 
-// Lists the doctor's appointments, optionally only those on ?date=YYYY-MM-DD,
-// ordered by date and time.
+// Lists the doctor's appointments, optionally only those on ?date=YYYY-MM-DD
+// or within ?from=YYYY-MM-DD&to=YYYY-MM-DD (both days included), ordered by
+// date and time.
 exports.fetchDoctorAppointments = async (req, res) => {
   try {
     const doctorId = resolveDoctorId(req, res);
     if (!doctorId) return;
-    const { date } = req.query;
+    const { date, from, to } = req.query;
 
     if (date !== undefined && !isDayKey(date)) {
       return res.status(400).send({ message: "Invalid date format" });
+    }
+    const ranged = from !== undefined || to !== undefined;
+    if (ranged && (!isDayKey(from) || !isDayKey(to) || from > to)) {
+      return res.status(400).send({ message: "Invalid date range" });
     }
 
     const doctor = await Doctor.findById(doctorId)
@@ -299,7 +304,12 @@ exports.fetchDoctorAppointments = async (req, res) => {
     }
 
     const appointments = doctor.appointments
-      .filter((appointment) => !date || toDayKey(appointment.appointmentDate) === date)
+      .filter((appointment) => {
+        const day = toDayKey(appointment.appointmentDate);
+        if (date && day !== date) return false;
+        if (ranged && (day < from || day > to)) return false;
+        return true;
+      })
       .sort(
         (a, b) =>
           toDayKey(a.appointmentDate).localeCompare(toDayKey(b.appointmentDate)) ||

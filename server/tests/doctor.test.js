@@ -149,6 +149,36 @@ describe("appointments", () => {
       .expect(400);
   });
 
+  test("filters appointments to an inclusive date range", async () => {
+    const { token, doctor } = await h.signUpAndLoginDoctor();
+    const guest = (await addGuest(token).expect(200)).body;
+    for (const days of [2, 3, 5, 6]) {
+      await createAppointment(token, { patientId: guest._id, appointmentDate: h.futureDate(days) }).expect(201);
+    }
+
+    const res = await h
+      .api()
+      .get(`/api/doctor/appointments/${doctor._id}?from=${h.futureDate(3)}&to=${h.futureDate(5)}`)
+      .set("Authorization", token)
+      .expect(200);
+    expect(res.body.appointments.map((a) => a.appointmentDate.split("T")[0])).toEqual([
+      h.futureDate(3),
+      h.futureDate(5),
+    ]);
+  });
+
+  test("rejects a bad or backwards date range", async () => {
+    const { token, doctor } = await h.signUpAndLoginDoctor();
+    const base = `/api/doctor/appointments/${doctor._id}`;
+    await h.api().get(`${base}?from=soon&to=${h.futureDate(3)}`).set("Authorization", token).expect(400);
+    await h.api().get(`${base}?from=${h.futureDate(3)}`).set("Authorization", token).expect(400);
+    await h
+      .api()
+      .get(`${base}?from=${h.futureDate(5)}&to=${h.futureDate(3)}`)
+      .set("Authorization", token)
+      .expect(400);
+  });
+
   test("a day with no appointments is an empty list, not a 404", async () => {
     const { token, doctor } = await h.signUpAndLoginDoctor();
     const res = await h
