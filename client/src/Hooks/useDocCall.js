@@ -8,6 +8,20 @@ const useDocCall = () => {
   const doctorId = useSelector((state) => state.auth.doctorId);
   const { token } = useSelector((state) => state.auth);
   return useMemo(() => {
+    // This doctor's half-hour slots on one day. `ignore` frees an appointment's own slot.
+    const getSlots = async (date, ignore) => {
+      try {
+        const params = new URLSearchParams({ date });
+        if (ignore) params.set("ignore", ignore);
+        const { data } = await axios.get(`${url}/api/doctor/slots?${params}`, {
+          headers: { Authorization: token },
+        });
+        return data;
+      } catch (error) {
+        console.log(error);
+        return { error: error?.response?.data?.error || "Couldn't load times" };
+      }
+    };
     const getTodayAppointments = async () => {
       try {
         const { data } = await axios.get(
@@ -54,10 +68,10 @@ const useDocCall = () => {
             },
           }
         );
-        console.log(data);
         return data;
       } catch (error) {
         console.log(error);
+        return { error: error?.response?.data?.error || "Reschedule failed" };
       }
     };
     const createAppointment = async (body) => {
@@ -71,9 +85,10 @@ const useDocCall = () => {
             },
           }
         );
-       return data;
+        return data;
       } catch (error) {
         console.log(error);
+        return { error: error?.response?.data?.error || "Booking failed" };
       }
     };
     const addPatient = async (userData) => {
@@ -135,7 +150,7 @@ const useDocCall = () => {
       );
       return data;
     };
-    return { getProfile, getStats, getTodayAppointments, cancelAppointment, rescheduleAppointment, createAppointment, addPatient,getPatients, updateDoctor  };
+    return { getSlots, getProfile, getStats, getTodayAppointments, cancelAppointment, rescheduleAppointment, createAppointment, addPatient,getPatients, updateDoctor  };
   }, [url, doctorId, token]);
 
 };

@@ -6,6 +6,8 @@ import { Bounce, toast } from "react-toastify";
 
 import Field from "../../../Components/common/Field";
 import Modal from "../../../Components/common/Modal";
+import SlotPicker from "../../../Components/common/SlotPicker";
+import { localDayKey } from "../../../Helpers/dates";
 import PatHeader from "../../../Components/dashboard/patient/common/PatHeader";
 import PatSidebar from "../../../Components/dashboard/patient/common/PatSidebar";
 import usePatientCall from "../../../Hooks/usePatientCall";
@@ -24,16 +26,7 @@ const toastOptions = {
   transition: Bounce,
 };
 
-// Booking is not allowed in the past.
-const today = new Date().toISOString().split("T")[0];
-
 const bookingSchema = yup.object().shape({
-  appointmentDate: yup
-    .date()
-    .typeError("Appointment date is required")
-    .min(new Date(today), "Please pick a future date")
-    .required("Appointment date is required"),
-  appointmentTime: yup.string().required("Appointment time is required"),
   appointmentLocation: yup.string().required("Appointment location is required"),
 });
 
@@ -41,19 +34,23 @@ const doctorImage = (doctor) =>
   doctor.profileImage ? `${url}/${doctor.profileImage}` : doctorPlaceholder;
 
 const PatientDashboard = () => {
-  const { getDoctors, bookAppointment } = usePatientCall();
+  const { getDoctors, getSlots, bookAppointment } = usePatientCall();
 
   const [doctors, setDoctors] = useState([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [selectedDoctor, setSelectedDoctor] = useState(null);
+  const [slot, setSlot] = useState({ date: "", time: "" });
 
   const {
     register,
     handleSubmit,
     reset,
     formState: { errors, isSubmitting },
-  } = useForm({ resolver: yupResolver(bookingSchema) });
+  } = useForm({
+    resolver: yupResolver(bookingSchema),
+    defaultValues: { appointmentLocation: "Clinic" },
+  });
 
   const loadDoctors = useCallback(
     async (searchTerm = "") => {
@@ -78,19 +75,25 @@ const PatientDashboard = () => {
 
   const openBooking = (doctor) => {
     setSelectedDoctor(doctor);
+    setSlot({ date: localDayKey(), time: "" });
     reset();
   };
 
   const closeBooking = () => {
     setSelectedDoctor(null);
+    setSlot({ date: "", time: "" });
     reset();
   };
 
   const onBook = async (formData) => {
+    if (!slot.time) {
+      toast.error("Pick a time first.", toastOptions);
+      return;
+    }
     const body = {
       doctorId: selectedDoctor._id,
-      appointmentDate: formData.appointmentDate,
-      appointmentTime: formData.appointmentTime,
+      appointmentDate: slot.date,
+      appointmentTime: slot.time,
       appointmentLocation: formData.appointmentLocation,
     };
     const res = await bookAppointment(body);
@@ -181,21 +184,13 @@ const PatientDashboard = () => {
         }
       >
         <form onSubmit={handleSubmit(onBook)} className="space-y-4">
-          <Field
-            label="Appointment Date"
-            type="date"
-            regVal="appointmentDate"
-            register={register}
-            errors={errors}
-            min={today}
-          />
-          <Field
-            label="Appointment Time"
-            type="time"
-            regVal="appointmentTime"
-            register={register}
-            errors={errors}
-          />
+          {selectedDoctor && (
+            <SlotPicker
+              loadSlots={(date) => getSlots(selectedDoctor._id, date)}
+              value={slot}
+              onChange={setSlot}
+            />
+          )}
           <Field
             label="Location"
             type="text"
@@ -206,7 +201,7 @@ const PatientDashboard = () => {
           />
           <button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || !slot.time}
             className="w-full bg-blue-500 text-white py-2 px-4 rounded-md hover:bg-blue-600 transition disabled:opacity-60"
           >
             {isSubmitting ? "Booking..." : "Confirm Booking"}

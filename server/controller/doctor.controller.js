@@ -483,7 +483,12 @@ exports.rescheduleAppointment = async (req, res) => {
       newAppointmentTime,
     } = req.body;
 
-    if (!mongoose.Types.ObjectId.isValid(patientId) || !parseDayKey(oldAppointmentDate)) {
+    // The dashboard sends the old date as stored (a full UTC timestamp).
+    const oldDay =
+      typeof oldAppointmentDate === "string" && !Number.isNaN(new Date(oldAppointmentDate).getTime())
+        ? new Date(oldAppointmentDate).toISOString().slice(0, 10)
+        : null;
+    if (!mongoose.Types.ObjectId.isValid(patientId) || !parseDayKey(oldDay)) {
       return res.status(400).send({ error: "Invalid date or time" });
     }
     // The new time must be an open slot; the appointment's own slot counts as open.

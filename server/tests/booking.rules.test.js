@@ -103,4 +103,19 @@ describe("doctor booking and rescheduling", () => {
     expect((await resched(nextMonday(), "08:00").expect(400)).body.error).toBe("Pick a time within the doctor's working hours");
     await resched(nextMonday(), "09:00").expect(200);
   });
+
+  test("the dashboard's reschedule, which sends the old date as a full timestamp, works", async () => {
+    const { doc } = await setup();
+    const guest = (await h.api().post("/api/doctor/appointments/create-patient").set("Authorization", doc.token)
+      .send({ firstname: "W", lastname: "I", phonenumber: "03001112222" }).expect(200)).body;
+    await h.api().post("/api/doctor/appointments/create").set("Authorization", doc.token)
+      .send({ patientId: guest._id, appointmentDate: nextMonday(), appointmentTime: "09:00", appointmentLocation: "Clinic" }).expect(201);
+    await h.api().post("/api/doctor/update-appointment").set("Authorization", doc.token).send({
+      patientId: guest._id, doctorId: doc.doctor._id,
+      oldAppointmentDate: `${nextMonday()}T00:00:00.000Z`, oldAppointmentTime: "09:00",
+      newAppointmentDate: nextMonday(), newAppointmentTime: "13:00",
+    }).expect(200);
+    const appt = (await Doctor().findById(doc.doctor._id)).appointments[0];
+    expect(appt.appointmentTime).toBe("13:00");
+  });
 });

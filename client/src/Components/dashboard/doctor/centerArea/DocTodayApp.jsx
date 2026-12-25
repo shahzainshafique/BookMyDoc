@@ -3,6 +3,8 @@ import Table from "../../../common/Table";
 import useDocCall from "../../../../Hooks/useDocCall";
 import { useSelector } from "react-redux";
 import Modal from "../../../common/Modal";
+import SlotPicker from "../../../common/SlotPicker";
+import { localDayKey } from "../../../../Helpers/dates";
 import { FaCalendarTimes } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -43,16 +45,14 @@ const getStatusLabel = (status) => {
 };
 
 const DocTodayApp = () => {
-  const { getTodayAppointments, cancelAppointment, rescheduleAppointment } =
+  const { getTodayAppointments, getSlots, cancelAppointment, rescheduleAppointment } =
     useDocCall();
   const doctorId = useSelector((state) => state.auth.doctorId);
   const navigate = useNavigate();
   const [appointments, setAppointments] = useState([]);
   const [isRescheduleModalOpen, setIsRescheduleModalOpen] = useState(false);
-  const [isNewAppModalOpen, setIsNewAppModalOpen] = useState(false);
   const [selectedAppointment, setSelectedAppointment] = useState(null);
-  const [newDate, setNewDate] = useState(new Date().toISOString().split('T')[0]);
-  const [newTime, setNewTime] = useState("");
+  const [slot, setSlot] = useState({ date: "", time: "" });
 
   const columns = [
     { Header: "Patient's Name", accessor: "name" },
@@ -95,32 +95,38 @@ const DocTodayApp = () => {
 
   const handleReschedule = (appointment) => {
     setSelectedAppointment(appointment);
+    setSlot({ date: localDayKey(), time: "" });
     setIsRescheduleModalOpen(true);
   };
 
-  const handleRescheduleSubmit = async () => {
-    if (!selectedAppointment || !newDate || !newTime) return;
+  const closeReschedule = () => {
+    setIsRescheduleModalOpen(false);
+    setSelectedAppointment(null);
+    setSlot({ date: "", time: "" });
+  };
 
-    const postData = {
+  const handleRescheduleSubmit = async () => {
+    if (!selectedAppointment || !slot.time) return;
+
+    const rescheduleRes = await rescheduleAppointment({
       patientId: selectedAppointment.patient._id,
       doctorId: doctorId,
       oldAppointmentDate: selectedAppointment.appointmentDate,
       oldAppointmentTime: selectedAppointment.appointmentTime,
-      newAppointmentDate: newDate,
-      newAppointmentTime: newTime,
-    };
+      newAppointmentDate: slot.date,
+      newAppointmentTime: slot.time,
+    });
 
-    const rescheduleRes = await rescheduleAppointment(postData);
-
-    if (rescheduleRes) {
-      toast.success("Appointment Rescheduled Successfully!",{    position: "top-center",
-        autoClose: 1500});
-      await fetchAppointments();
-      setIsRescheduleModalOpen(false);
-      setSelectedAppointment(null);
-      setNewDate("");
-      setNewTime("");
+    if (rescheduleRes?.error) {
+      toast.error(rescheduleRes.error, { position: "top-center" });
+      return;
     }
+    toast.success("Appointment Rescheduled Successfully!", {
+      position: "top-center",
+      autoClose: 1500,
+    });
+    closeReschedule();
+    await fetchAppointments();
   };
 
   useEffect(() => {
@@ -192,66 +198,22 @@ const DocTodayApp = () => {
       )}
 
       <Modal
-        isOpen={isNewAppModalOpen}
-        onClose={() => setIsNewAppModalOpen(false)}
-        title="New Appointment"
-      >
-        <div className="space-y-4">
-          <div>
-            <label className="block mb-2">New Date:</label>
-            <input
-              type="date"
-              value={newDate}
-              onChange={(e) => setNewDate(e.target.value)}
-              className="w-full p-2 border rounded"
-              min={new Date().toISOString().split("T")[0]}
-            />
-          </div>
-          <div>
-            <label className="block mb-2">New Time:</label>
-            <input
-              type="time"
-              value={newTime}
-              onChange={(e) => setNewTime(e.target.value)}
-              className="w-full p-2 border rounded"
-            />
-          </div>
-          <button
-            onClick={handleRescheduleSubmit}
-            className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded"
-          >
-            Add Appointment
-          </button>
-        </div>
-      </Modal>
-      <Modal
         isOpen={isRescheduleModalOpen}
-        onClose={() => setIsRescheduleModalOpen(false)}
+        onClose={closeReschedule}
         title="Reschedule Appointment"
       >
         <div className="space-y-4">
-          <div>
-            <label className="block mb-2">New Date:</label>
-            <input
-              type="date"
-              value={newDate}
-              onChange={(e) => setNewDate(e.target.value)}
-              className="w-full p-2 border rounded"
-              min={new Date().toISOString().split("T")[0]}
+          {selectedAppointment && (
+            <SlotPicker
+              loadSlots={(date) => getSlots(date, selectedAppointment.appointmentId)}
+              value={slot}
+              onChange={setSlot}
             />
-          </div>
-          <div>
-            <label className="block mb-2">New Time:</label>
-            <input
-              type="time"
-              value={newTime}
-              onChange={(e) => setNewTime(e.target.value)}
-              className="w-full p-2 border rounded"
-            />
-          </div>
+          )}
           <button
             onClick={handleRescheduleSubmit}
-            className="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded"
+            disabled={!slot.time}
+            className="disabled:opacity-60 bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded"
           >
             Confirm Reschedule
           </button>
