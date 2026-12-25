@@ -1,19 +1,21 @@
-import { useEffect, useState, useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { useSelector } from "react-redux";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { Bounce, toast } from "react-toastify";
+import { RxMagnifyingGlass } from "react-icons/rx";
 
 import Field from "../../../Components/common/Field";
 import Modal from "../../../Components/common/Modal";
 import SlotPicker from "../../../Components/common/SlotPicker";
-import { localDayKey } from "../../../Helpers/dates";
-import PatHeader from "../../../Components/dashboard/patient/common/PatHeader";
-import PatSidebar from "../../../Components/dashboard/patient/common/PatSidebar";
+import PatientShell from "../../../Components/dashboard/patient/workspace/PatientShell";
+import DoctorPhoto from "../../../Components/dashboard/patient/workspace/DoctorPhoto";
 import usePatientCall from "../../../Hooks/usePatientCall";
-import doctorPlaceholder from "../../../Assets/doctor.png";
-
-const url = import.meta.env.VITE_BACKEND_URL;
+import { localDayKey } from "../../../Helpers/dates";
+import { compactHours, hoursOrDefault } from "../../../Helpers/hours";
+import { greeting, splitVisits, specialtiesOf, visitDayKey } from "../../../Helpers/visits";
 
 const toastOptions = {
   position: "top-center",
@@ -30,15 +32,34 @@ const bookingSchema = yup.object().shape({
   appointmentLocation: yup.string().required("Appointment location is required"),
 });
 
-const doctorImage = (doctor) =>
-  doctor.profileImage ? `${url}/${doctor.profileImage}` : doctorPlaceholder;
+const nowHHMM = () => {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+
+const visitDay = (visit) => {
+  const key = visitDayKey(visit.appointmentDate);
+  if (!key) return "";
+  if (key === localDayKey()) return "Today";
+  return new Date(`${key}T00:00:00Z`).toLocaleDateString(undefined, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  });
+};
+
+const doctorName = (doctor) => `Dr. ${doctor.firstname} ${doctor.lastname}`;
 
 const PatientDashboard = () => {
-  const { getDoctors, getSlots, bookAppointment } = usePatientCall();
+  const { getDoctors, getSlots, bookAppointment, getMyAppointments } = usePatientCall();
+  const patientName = useSelector((state) => state.auth.patientName);
 
   const [doctors, setDoctors] = useState([]);
   const [search, setSearch] = useState("");
+  const [specialty, setSpecialty] = useState("");
   const [loading, setLoading] = useState(true);
+  const [nextVisit, setNextVisit] = useState(undefined);
   const [selectedDoctor, setSelectedDoctor] = useState(null);
   const [slot, setSlot] = useState({ date: "", time: "" });
   const [slotRefresh, setSlotRefresh] = useState(0);
@@ -65,12 +86,28 @@ const PatientDashboard = () => {
     []
   );
 
+  const loadNextVisit = useCallback(
+    async () => {
+      const data = await getMyAppointments();
+      if (data?.error !== undefined) {
+        setNextVisit(null);
+        return;
+      }
+      const { upcoming } = splitVisits(data?.appointments || [], localDayKey(), nowHHMM());
+      setNextVisit(upcoming[0] || null);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
   useEffect(() => {
     loadDoctors();
-  }, [loadDoctors]);
+    loadNextVisit();
+  }, [loadDoctors, loadNextVisit]);
 
   const handleSearch = (e) => {
     e.preventDefault();
+    setSpecialty("");
     loadDoctors(search.trim());
   };
 
@@ -91,13 +128,12 @@ const PatientDashboard = () => {
       toast.error("Pick a time first.", toastOptions);
       return;
     }
-    const body = {
+    const res = await bookAppointment({
       doctorId: selectedDoctor._id,
       appointmentDate: slot.date,
       appointmentTime: slot.time,
       appointmentLocation: formData.appointmentLocation,
-    };
-    const res = await bookAppointment(body);
+    });
     if (res?.error) {
       toast.error(res.error, toastOptions);
       setSlot((s) => ({ ...s, time: "" }));
@@ -106,85 +142,157 @@ const PatientDashboard = () => {
     }
     toast.success("Appointment booked!", toastOptions);
     closeBooking();
+    loadNextVisit();
   };
 
-  return (
-    <>
-      <PatHeader />
-      <div className="min-h-screen flex">
-        <PatSidebar />
-        <section className="flex flex-col bg-gray-100 rounded-3xl m-5 p-6 space-y-6 flex-1">
-          <div>
-            <h1 className="text-2xl font-semibold">Find a Doctor</h1>
-            <p className="text-gray-500">
-              Browse doctors and book an appointment that works for you.
-            </p>
-          </div>
+  const specialties = specialtiesOf(doctors);
+  const shown = specialty ? doctors.filter((d) => d.specialization === specialty) : doctors;
+  const firstName = (patientName || "").split(" ")[0];
 
-          <form onSubmit={handleSearch} className="flex gap-3 max-w-xl">
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by name or specialization..."
-              className="bg-white border border-gray-300 text-gray-900 text-sm rounded-lg block w-full p-2.5"
-            />
+  return (
+    <PatientShell>
+      <header>
+        <h1 className="font-display text-4xl sm:text-[44px] font-bold tracking-[-0.04em] leading-none">
+          {greeting(new Date().getHours())}
+          {firstName ? `, ${firstName}` : ""}
+        </h1>
+        <p className="mt-2 text-[15px] text-forest-600">Find a doctor and pick a time that suits you.</p>
+      </header>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]">
+        <section
+          className="rounded-[28px] bg-coral text-white p-6 min-h-[200px] flex flex-col justify-between gap-4"
+          aria-label="Your next visit"
+          data-testid="next-visit"
+        >
+          <span className="text-sm text-white/85">Your next visit</span>
+          {nextVisit === undefined ? (
+            <span className="font-display text-2xl font-bold">…</span>
+          ) : nextVisit ? (
+            <div>
+              <div className="font-display text-[28px] font-bold tracking-[-0.03em] leading-tight">
+                {nextVisit.doctor ? doctorName(nextVisit.doctor) : "Your doctor"}
+              </div>
+              <div className="mt-1 text-[15px] text-white/90">
+                {visitDay(nextVisit)} at {nextVisit.appointmentTime}
+              </div>
+            </div>
+          ) : (
+            <div>
+              <div className="font-display text-[28px] font-bold tracking-[-0.03em] leading-tight">
+                Nothing booked yet
+              </div>
+              <div className="mt-1 text-[15px] text-white/90">Pick a doctor below to book a visit.</div>
+            </div>
+          )}
+          {nextVisit && (
+            <Link
+              to="/patient/appointments"
+              className="self-start text-sm font-semibold underline underline-offset-4 decoration-white/60 hover:decoration-white"
+            >
+              See all visits
+            </Link>
+          )}
+        </section>
+
+        <section className="rounded-[28px] bg-white p-5 sm:p-6 flex flex-col gap-5" aria-label="Search doctors">
+          <form onSubmit={handleSearch} className="flex gap-2" role="search">
+            <label className="relative flex-1">
+              <span className="sr-only">Search doctors</span>
+              <RxMagnifyingGlass
+                aria-hidden="true"
+                className="absolute left-4 top-1/2 -translate-y-1/2 text-forest-400 text-lg"
+              />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search by name or specialty"
+                className="w-full h-12 pl-11 pr-4 rounded-full bg-sage-50 ring-1 ring-inset ring-sage-300 text-[15px] placeholder:text-forest-300 focus:outline-none focus:ring-2 focus:ring-forest"
+              />
+            </label>
             <button
               type="submit"
-              className="bg-blue-500 text-white px-5 rounded-lg hover:bg-blue-600 transition"
+              className="h-12 px-6 rounded-full bg-forest text-white text-sm font-semibold hover:bg-forest-800"
             >
               Search
             </button>
           </form>
-
-          {loading ? (
-            <p className="text-gray-500">Loading doctors...</p>
-          ) : doctors.length === 0 ? (
-            <p className="text-gray-500">No doctors found.</p>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-              {doctors.map((doctor) => (
-                <div
-                  key={doctor._id}
-                  className="bg-white rounded-2xl shadow-sm p-5 flex flex-col items-center text-center space-y-3"
-                >
-                  <img
-                    src={doctorImage(doctor)}
-                    alt={`${doctor.firstname} ${doctor.lastname}`}
-                    onError={(e) => {
-                      e.currentTarget.src = doctorPlaceholder;
-                    }}
-                    className="h-24 w-24 rounded-full object-cover border"
-                  />
-                  <div>
-                    <h3 className="font-semibold text-lg">
-                      Dr. {doctor.firstname} {doctor.lastname}
-                    </h3>
-                    <p className="text-sm text-blue-600">
-                      {doctor.specialization || "General Practitioner"}
-                    </p>
-                  </div>
+          {specialties.length > 1 && (
+            <div>
+              <p id="specialties-label" className="text-[13px] text-forest-400 mb-2">Specialties</p>
+              <div role="group" aria-labelledby="specialties-label" className="flex flex-wrap gap-2">
+                {["", ...specialties].map((s) => (
                   <button
-                    onClick={() => openBooking(doctor)}
-                    className="w-full bg-blue-500 text-white py-2 rounded-lg hover:bg-blue-600 transition"
+                    key={s || "all"}
+                    type="button"
+                    aria-pressed={specialty === s}
+                    onClick={() => setSpecialty(s)}
+                    className={`h-9 px-4 rounded-full text-[13.5px] font-medium transition-colors ${
+                      specialty === s
+                        ? "bg-forest text-white"
+                        : "bg-sage-100 text-forest-600 hover:bg-sage-200"
+                    }`}
                   >
-                    Book Appointment
+                    {s || "All"}
                   </button>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           )}
         </section>
       </div>
 
+      <section aria-label="Doctors" aria-busy={loading}>
+        <div className="flex items-baseline justify-between mb-3 px-1">
+          <h2 className="font-display text-xl font-bold tracking-[-0.03em]">Doctors</h2>
+          {!loading && <span className="text-sm text-forest-400">{shown.length} available</span>}
+        </div>
+        {loading ? (
+          <p className="rounded-[28px] bg-white p-6 text-forest-400">Loading doctors…</p>
+        ) : shown.length === 0 ? (
+          <div className="rounded-[28px] bg-white p-6">
+            <p className="font-semibold">No doctors match “{search.trim() || specialty}”.</p>
+            <p className="text-forest-400 mt-1">Try a different name or specialty.</p>
+          </div>
+        ) : (
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {shown.map((doctor) => (
+              <li key={doctor._id}>
+                <div className="h-full rounded-[28px] bg-white p-5 flex flex-col gap-4">
+                  <div className="flex items-center gap-4">
+                    <DoctorPhoto doctor={doctor} />
+                    <div className="min-w-0">
+                      <h3 className="font-display text-xl font-bold tracking-[-0.02em] leading-tight truncate">
+                        {doctorName(doctor)}
+                      </h3>
+                      <p className="text-[14.5px] text-forest-600 mt-0.5">
+                        {doctor.specialization || "General practice"}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="rounded-2xl bg-sage-50 px-4 py-3 text-[13.5px]">
+                    <span className="text-forest-400">Hours </span>
+                    <span className="font-medium">{compactHours(hoursOrDefault(doctor.availableSlots))}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openBooking(doctor)}
+                    className="mt-auto h-11 rounded-full bg-forest text-white text-sm font-semibold hover:bg-forest-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral"
+                  >
+                    Book appointment
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <Modal
         isOpen={!!selectedDoctor}
         onClose={closeBooking}
-        title={
-          selectedDoctor
-            ? `Book with Dr. ${selectedDoctor.firstname} ${selectedDoctor.lastname}`
-            : "Book Appointment"
-        }
+        title={selectedDoctor ? `Book with ${doctorName(selectedDoctor)}` : "Book appointment"}
       >
         <form onSubmit={handleSubmit(onBook)} className="space-y-4">
           {selectedDoctor && (
@@ -206,13 +314,13 @@ const PatientDashboard = () => {
           <button
             type="submit"
             disabled={isSubmitting || !slot.time}
-            className="w-full bg-blue-500 text-white py-2 px-4 rounded-md hover:bg-blue-600 transition disabled:opacity-60"
+            className="w-full h-12 rounded-full bg-coral text-white text-sm font-semibold hover:bg-coral-600 disabled:bg-sage-100 disabled:text-forest-300"
           >
-            {isSubmitting ? "Booking..." : "Confirm Booking"}
+            {isSubmitting ? "Booking…" : "Confirm booking"}
           </button>
         </form>
       </Modal>
-    </>
+    </PatientShell>
   );
 };
 
