@@ -14,6 +14,11 @@ const patientSchema = mongoose.Schema({
     type: String,
     required: true,
   },
+  // Demo accounts are wiped and recreated by the demo reset (demo/seed.js).
+  isDemo: {
+    type: Boolean,
+    default: false,
+  },
   isGuest: {
     type: Boolean,
     default: false,

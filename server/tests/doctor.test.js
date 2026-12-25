@@ -1,6 +1,7 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const mongoose = require("mongoose");
 const Doctor = require("../models/Doctors.model");
 const Patient = require("../models/Patients.model");
 const h = require("./helpers");
@@ -426,6 +427,8 @@ describe("profile update", () => {
     expect(stored.email).toBe("house@example.com");
   });
 
+  const countFiles = () => mongoose.connection.db.collection("files.files").countDocuments();
+
   test("stores an uploaded image under a server-generated name", async () => {
     const { token, doctor } = await h.signUpAndLoginDoctor();
     const res = await h
@@ -436,8 +439,8 @@ describe("profile update", () => {
       .expect(200);
 
     const stored = res.body.doctor.profileImage;
-    expect(stored).toMatch(/^uploads\/\d+-[0-9a-f-]{36}\.png$/);
-    expect(fs.existsSync(path.join(h.uploadsDir, path.basename(stored)))).toBe(true);
+    expect(stored).toMatch(/^api\/files\/[a-f0-9]{24}$/);
+    expect(await countFiles()).toBe(1);
     expect(fs.existsSync(path.join(__dirname, "../../evil.png"))).toBe(false);
   });
 
@@ -453,8 +456,9 @@ describe("profile update", () => {
     const first = (await upload()).body.doctor.profileImage;
     const second = (await upload()).body.doctor.profileImage;
     expect(second).not.toBe(first);
-    expect(fs.existsSync(path.join(h.uploadsDir, path.basename(first)))).toBe(false);
-    expect(fs.existsSync(path.join(h.uploadsDir, path.basename(second)))).toBe(true);
+    await h.api().get(`/${first}`).expect(404);
+    await h.api().get(`/${second}`).expect(200);
+    expect(await countFiles()).toBe(1);
   });
 
   test("rejects a file that is not a JPEG or PNG", async () => {
@@ -490,5 +494,6 @@ describe("profile update", () => {
       .attach("image", image, { contentType: "image/png" })
       .expect(403);
     expect(h.listUploads()).toEqual(before);
+    expect(await countFiles()).toBe(0);
   });
 });

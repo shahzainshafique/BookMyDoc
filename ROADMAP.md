@@ -1,0 +1,43 @@
+# Roadmap
+
+What's been done and what's next, most important first. Update this as items land.
+
+## Done
+
+- **Security**: role-based tokens and ownership checks, admin signup locked, field whitelists, no password hashes in responses, hardened OTP codes, safe uploads, CORS and error handling (#2).
+- **Client lint**: zero lint errors; fixed the broken OTP submit and stale appointment buttons (#3).
+- **Server tests and CI**: Jest suite against a real in-memory MongoDB, GitHub Actions for server tests and client lint and build (#4).
+- **Doctor signup bug**: only one doctor without appointments could exist; fixed, and old databases are repaired on startup (#4, #5).
+- **Doctor screens**: today's appointments, real dashboard stats, a working profile page (#4).
+- **Email verification**: doctors must confirm their email before logging in; signup now actually reaches the code screen, with resend and paste support.
+- **Housekeeping**: project README, unused root package removed, uploads ignored by git, `PORT` example matches the client.
+
+- **Showcase foundation (Phase 1):** one-click demo logins, realistic demo data reset nightly, photos stored in the database, deploy config, architecture write-up. Deploying it is waiting on hosting accounts.
+
+The full plan is in [docs/superpowers/specs/2026-12-25-showcase-roadmap-design.md](docs/superpowers/specs/2026-12-25-showcase-roadmap-design.md).
+
+## Next
+
+**Phase 1, last step:** deploy (Render, Vercel, MongoDB Atlas) once the accounts exist, and put the live link in the README.
+
+**Phase 2: basics**
+
+1. **Working hours and open-slot booking.** Doctors set weekly hours; patients pick from open 30-minute slots; the server rejects bookings outside hours, in the past or double-booked.
+2. **Patient side polish.** Booking, cancelling and rescheduling checked end to end with browser tests and clear errors. Drop the uncharged cancellation fee.
+3. **Doctor sidebar.** Calendar becomes a week view, Statistics gets charts, Chat stays hidden until Phase 3.
+4. **Appointment emails.** Confirmation, cancellation and reschedule emails (logged, not sent, for demo accounts).
+
+**Phase 3: advanced, each with its own short design first**
+
+1. Lab reports with AI summaries (Claude reads the PDF or photo).
+2. Patient health timeline.
+3. AI symptom checker that links to booking.
+4. Video visits.
+5. AI visit notes from the video transcript.
+6. Live chat between doctor and patient.
+
+## Smaller known issues
+
+- The landing page's embedded template scripts log "already declared" errors in development (React runs them twice). They should be replaced with React code.
+- The public site header shows a stock avatar loaded from images.unsplash.com; it should be bundled with the app or removed.
+- `server/uploads/` still holds one test photo committed early on. It's kept because a local database may point at it; delete it once nothing does.

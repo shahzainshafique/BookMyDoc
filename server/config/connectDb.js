@@ -8,7 +8,7 @@ exports.connectDb = async () => {
     console.log("MongoDB Database connected successfully!");
   } catch (error) {
     console.log("MongoDB connection failure!", error);
-    return;
+    return false;
   }
 
   try {
@@ -19,4 +19,5 @@ exports.connectDb = async () => {
   } catch (error) {
     console.error("Could not update database indexes:", error);
   }
+  return true;
 };

@@ -57,9 +57,14 @@ const patientData = (overrides = {}) => ({
   ...overrides,
 });
 
+// Signs a doctor up and marks the email as verified, as the OTP step would.
 const signUpAndLoginDoctor = async (overrides = {}) => {
   const data = doctorData(overrides);
   await api().post("/api/doctor/signup").send(data).expect(200);
+  await mongoose.model("Doctor").updateOne(
+    { email: data.email.toLowerCase() },
+    { $set: { isVerified: true } }
+  );
   const res = await api()
     .post("/api/doctor/login")
     .send({ email: data.email, password: data.password })

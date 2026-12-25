@@ -4,6 +4,7 @@ const Doctor = require("../models/Doctors.model");
 const Patient = require("../models/Patients.model");
 const { v4: uuidv4 } = require("uuid");
 const { signToken } = require("../middleware/auth");
+const { saveFile, deleteFile } = require("../config/fileStore");
 const fs = require("fs");
 const path = require("path");
 
@@ -13,16 +14,8 @@ const ALLOWED_IMAGE_TYPES = {
   "image/png": ".png",
 };
 
-const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-    cb(null, UPLOAD_DIR);
-  },
-  // Never use the client's file name: it can contain path segments.
-  filename: function (req, file, cb) {
-    cb(null, `${Date.now()}-${uuidv4()}${ALLOWED_IMAGE_TYPES[file.mimetype]}`);
-  },
-});
+// Files are kept in memory only until they're saved to the database.
+const storage = multer.memoryStorage();
 
 const upload = multer({
   storage,
@@ -60,18 +53,21 @@ const resolveDoctorId = (req, res) => {
 };
 module.exports.upload = upload;
 
-const removeUploadedFile = (req) => {
-  if (req.file && fs.existsSync(req.file.path)) {
-    fs.unlinkSync(req.file.path);
+// Deletes a doctor's previous photo, whether it is in the database
+// ("api/files/<id>") or, for older accounts, on disk ("uploads/<name>").
+const deleteOldImage = async (profileImage) => {
+  if (!profileImage) return;
+  if (profileImage.startsWith("api/files/")) {
+    await deleteFile(profileImage.slice("api/files/".length));
+  } else if (profileImage.startsWith("uploads/")) {
+    const oldPath = path.join(UPLOAD_DIR, path.basename(profileImage));
+    if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
   }
 };
 
 exports.updateDoctorProfile = async (req, res) => {
   const doctorId = resolveDoctorId(req, res);
-  if (!doctorId) {
-    removeUploadedFile(req);
-    return;
-  }
+  if (!doctorId) return;
   // Only profile fields can be changed here: never the password, email,
   // appointments or waitlist.
   const updateData = pick(req.body, [
@@ -85,24 +81,21 @@ exports.updateDoctorProfile = async (req, res) => {
     const doctor = await Doctor.findById(doctorId);
 
     if (!doctor) {
-      removeUploadedFile(req);
       return res.status(404).json({ message: "Doctor not found." });
     }
+    // The demo doctor is shared by every visitor, so its profile is fixed.
+    if (doctor.isDemo) {
+      return res.status(403).send({ error: "Profile changes are turned off in the demo." });
+    }
 
-    // If a new image is uploaded, remove the old one
+    let newFileId = null;
     if (req.file) {
-      const newImagePath = `uploads/${req.file.filename}`;
-
-      // Check if there's an existing image and delete it
-      if (doctor.profileImage) {
-        const oldImagePath = path.join(UPLOAD_DIR, path.basename(doctor.profileImage));
-        if (fs.existsSync(oldImagePath)) {
-          fs.unlinkSync(oldImagePath); // Delete the old image
-        }
-      }
-
-      // Set the new image path
-      updateData.profileImage = newImagePath;
+      newFileId = await saveFile(req.file.buffer, {
+        filename: `profile-${doctorId}`,
+        contentType: req.file.mimetype,
+        ownerId: doctorId,
+      });
+      updateData.profileImage = `api/files/${newFileId}`;
     }
 
     // Update the doctor's profile
@@ -111,11 +104,12 @@ exports.updateDoctorProfile = async (req, res) => {
       runValidators: true,
     });
 
+    if (newFileId) await deleteOldImage(doctor.profileImage);
+
     res
       .status(200)
       .json({ message: "Doctor profile updated.", doctor: updatedDoctor });
   } catch (error) {
-    removeUploadedFile(req);
     console.error("Error updating doctor profile:", error);
     res.status(500).json({ error: "Internal Server Error" });
   }
@@ -133,6 +127,7 @@ exports.createDoctor = async (req, res) => {
         "availableSlots",
       ])
     );
+    doctor.isVerified = false;
     await doctor.save();
     return res.status(200).send(doctor);
   } catch (error) {
@@ -156,6 +151,13 @@ exports.loginDoctor = async (req, res) => {
     doctor.comparePassword(String(req.body.password || ""), (err, isMatch) => {
       if (err || !isMatch) {
         return res.status(401).send({ error: "Invalid email or password!" });
+      }
+      if (doctor.isVerified === false) {
+        return res.status(403).send({
+          error: "Please verify your email before logging in.",
+          needsVerification: true,
+          email: doctor.email,
+        });
       }
       const token = signToken(doctor._id, "doctor", "1d");
       return res
@@ -641,9 +643,12 @@ exports.createDocAppointment = async (req, res) => {
 // password or appointments for the patient.
 exports.createPatient = async (req, res) => {
   try {
+    // Walk-ins added by the demo doctor are demo data, removed by the reset.
+    const fromDemo = Boolean(await Doctor.exists({ _id: req.user.id, isDemo: true }));
     const patient = new Patient({
       ...pick(req.body, ["firstname", "lastname", "phonenumber", "email"]),
       isGuest: true,
+      isDemo: fromDemo,
     });
     await patient.save();
     return res.status(200).send(patient);
