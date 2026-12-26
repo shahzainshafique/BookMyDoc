@@ -34,7 +34,7 @@ The full plan is in [docs/superpowers/specs/2026-12-25-showcase-roadmap-design.m
 3. **AI symptom checker.** Done. Suggests a specialty and how soon, links straight to booking, and answers emergency signs with a fixed safety check before any AI call.
 4. **Video visits.** Done. LiveKit calls between the doctor and patient on the day of a visit, with a camera check, screen sharing and a seeded demo visit both demo accounts can join.
 5. **AI visit notes.** Done. With the patient's agreement, both sides of a video visit are transcribed in their browsers; Claude drafts notes from the transcript for the doctor to edit and share, and the patient sees the summary, plan and follow-up.
-6. Live chat between doctor and patient.
+6. **Live chat.** Done. Doctors and patients who have had a visit together can message each other. Messages arrive live over Socket.IO, with unread counts in the nav, read receipts and a typing indicator.
 
 ## Smaller known issues
 

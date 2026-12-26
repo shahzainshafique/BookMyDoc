@@ -64,6 +64,7 @@ StatusPill.propTypes = { status: PropTypes.string };
 
 const apptShape = PropTypes.shape({
   doctor: PropTypes.shape({
+    _id: PropTypes.string,
     firstname: PropTypes.string,
     lastname: PropTypes.string,
     specialization: PropTypes.string,
@@ -104,6 +105,14 @@ const UpcomingCard = ({ appt, onReschedule, onCancel, first }) => {
       <div className="flex flex-wrap items-center gap-2 px-1 sm:pr-2">
         <StatusPill status={appt.appointmentStatus} />
         <JoinVisitLink appt={appt} role="patient" />
+        {appt.doctor?._id && (
+          <Link
+            to={`/patient/messages?with=${appt.doctor._id}`}
+            className="h-10 px-4 inline-flex items-center rounded-full bg-sage-100 text-sm font-semibold hover:bg-sage-200"
+          >
+            Message
+          </Link>
+        )}
         <button
           type="button"
           onClick={() => onReschedule(appt)}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, Link } from "react-router-dom";
 import DoctorShell from "../../../Components/dashboard/doctor/workspace/DoctorShell";
 import Timeline from "../../../Components/timeline/Timeline";
 import TimelineHeader from "../../../Components/timeline/TimelineHeader";
@@ -52,6 +52,7 @@ const PatientRecords = () => {
           </p>
         </div>
         {patients && patients.length > 0 && (
+          <div className="flex flex-wrap items-end gap-2">
           <label className="flex flex-col gap-1 text-[13px] font-medium text-forest-600">
             Patient
             <select
@@ -69,6 +70,15 @@ const PatientRecords = () => {
               ))}
             </select>
           </label>
+          {patientId && (
+            <Link
+              to={`/doctor/messages?with=${patientId}`}
+              className="h-11 px-5 inline-flex items-center rounded-full bg-coral text-white text-sm font-semibold hover:bg-coral-600"
+            >
+              Message
+            </Link>
+          )}
+          </div>
         )}
       </header>
 
