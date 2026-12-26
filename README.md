@@ -151,6 +151,14 @@ To switch it on, create a free project at [cloud.livekit.io](https://cloud.livek
 
 In the demo, the demo doctor's 16:00 visit today is with the demo patient. Open "Try as doctor" in one browser and "Try as patient" in another (or a private window) to join both sides of the same call. Someone who joins alone sees "Waiting for … to join" with that hint.
 
+## Visit notes
+
+During a video visit the doctor can choose **Take notes**. The patient is asked first ("Dr. … would like to take notes from this call"), and nothing is transcribed unless they allow it; either side can stop at any time. Each person's browser turns their own speech into text with the browser's built-in speech recognition (Chrome, Edge and Safari), only while their microphone is on, and sends the finished lines to the server. No audio is recorded or stored.
+
+After the call, **Write up notes** opens the doctor's notes page: the transcript beside the notes (reason for visit, history, findings, assessment, plan, follow-up and a summary for the patient). **Draft with AI** has Claude (`claude-opus-5-6`, structured output, refusal fallbacks on) draft every part from the transcript, recording only what was said and marking anything it can't make out as "[unclear]". The doctor edits, saves a draft, or saves and shares. The patient then sees the summary, plan and follow-up under **Visit notes** on My health; the rest stays with the doctor. Drafts count against the same daily AI limits as lab reports, and without an `ANTHROPIC_API_KEY` the doctor writes the notes by hand. Doctors can also write notes for any past visit from Patient records.
+
+The demo has a finished example: Alex Morgan's last visit with Dr. Sarah Mitchell, a follow-up on the blood count in the demo lab reports, with its transcript and shared notes.
+
 ## Project layout
 
 ```

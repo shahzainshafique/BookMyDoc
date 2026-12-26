@@ -2,6 +2,8 @@ const mongoose = require("mongoose");
 const Doctor = require("../models/Doctors.model");
 const Patient = require("../models/Patients.model");
 const LabReport = require("../models/LabReport.model");
+const VisitNote = require("../models/VisitNote.model");
+const { DEMO_TRANSCRIPT, DEMO_NOTES } = require("./demoVisitNote");
 const { saveFile, deleteFilesByOwner } = require("../config/fileStore");
 const { buildLabPdf } = require("./samplePdf");
 const { DEMO_REPORTS } = require("./demoReports");
@@ -52,6 +54,34 @@ const seedReports = async (data, now) => {
   }
 };
 
+// Notes for the demo patient's most recent past visit with the demo doctor.
+const seedVisitNote = async (data) => {
+  const [demoDoctor] = data.doctors;
+  const [demoPatient] = data.patients;
+  const visit = demoDoctor.appointments
+    .filter((a) => String(a.patient) === String(demoPatient._id) && a.appointmentStatus === "completed")
+    .sort((a, b) => new Date(b.appointmentDate) - new Date(a.appointmentDate))[0];
+  if (!visit) return;
+  const start = new Date(visit.appointmentDate);
+  start.setUTCHours(10, 0, 0, 0);
+  const transcript = DEMO_TRANSCRIPT.map(([speaker, text], i) => ({ speaker, text, at: new Date(start.getTime() + i * 25000) }));
+  await VisitNote.create({
+    appointmentId: visit.appointmentId,
+    doctor: demoDoctor._id,
+    patient: demoPatient._id,
+    requestedAt: start,
+    consentedAt: start,
+    stoppedAt: new Date(start.getTime() + 8 * 60000),
+    transcript,
+    transcriptLength: transcript.reduce((n, t) => n + t.text.length, 0),
+    notes: DEMO_NOTES,
+    draftedBy: "ai",
+    status: "shared",
+    sharedAt: new Date(start.getTime() + 20 * 60000),
+    isDemo: true,
+  });
+};
+
 const resetDemo = async ({ now = new Date() } = {}) => {
   const data = buildDemoData(now);
   let oldDoctorIds = [];
@@ -69,6 +99,11 @@ const resetDemo = async ({ now = new Date() } = {}) => {
       oldPatientIds = patientIds;
       await LabReport.deleteMany(
         { $or: [{ isDemo: true }, { patient: { $in: patientIds } }] },
+        { session }
+      );
+
+      await VisitNote.deleteMany(
+        { $or: [{ isDemo: true }, { doctor: { $in: doctorIds } }, { patient: { $in: patientIds } }] },
         { session }
       );
 
@@ -98,6 +133,7 @@ const resetDemo = async ({ now = new Date() } = {}) => {
   // GridFS deletes can't join the transaction; a leftover file is harmless.
   await deleteFilesByOwner([...oldDoctorIds, ...oldPatientIds]);
   await seedReports(data, now);
+  await seedVisitNote(data);
 
   return {
     doctors: data.doctors.length,

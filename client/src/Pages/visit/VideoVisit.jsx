@@ -14,6 +14,7 @@ import {
 } from "@livekit/components-react";
 import { RxVideo, RxSpeakerLoud } from "react-icons/rx";
 import "@livekit/components-styles";
+import CallNotes from "../../Components/video/CallNotes";
 import "./visit.css";
 
 const url = import.meta.env.VITE_BACKEND_URL;
@@ -250,7 +251,15 @@ const VideoVisit = ({ role }) => {
             >
               Rejoin
             </button>
-            <Link to={backTo} className="h-11 px-5 inline-flex items-center rounded-full bg-white text-forest font-semibold">
+            {role === "doctor" && (
+              <Link
+                to={`/doctor/visit/${encodeURIComponent(appointmentId)}/notes`}
+                className="h-11 px-5 inline-flex items-center rounded-full bg-white text-forest font-semibold"
+              >
+                Write up notes
+              </Link>
+            )}
+            <Link to={backTo} className="h-11 px-5 inline-flex items-center rounded-full bg-forest-600 text-white font-semibold">
               Back to appointments
             </Link>
           </div>
@@ -288,6 +297,7 @@ const VideoVisit = ({ role }) => {
         className="flex-1 flex flex-col gap-3"
         style={{ height: "auto", background: "transparent" }}
       >
+        <CallNotes appointmentId={appointmentId} role={role} otherName={join.otherName} />
         <Stage otherName={join.otherName} role={role} />
         <ControlBar variation="verbose" controls={{ microphone: true, camera: true, screenShare: true, chat: false, leave: true }} />
         <RoomAudioRenderer />

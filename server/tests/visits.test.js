@@ -13,25 +13,7 @@ beforeEach(() => {
 });
 afterEach(() => Object.keys(LK).forEach((k) => delete process.env[k]));
 
-const todayKey = () => new Date().toISOString().slice(0, 10);
-
-// A booked visit, then moved to the given day straight in the database
-// (booking refuses past times).
-const visitOn = async (dayKey, status = "pending") => {
-  const { token: doctorToken, doctor } = await h.signUpAndLoginDoctor();
-  const { token: patientToken, patient } = await h.signUpAndLoginPatient();
-  await h.api().post("/api/patient/book-appointment").set("Authorization", patientToken)
-    .send({ doctorId: doctor._id, appointmentDate: h.futureDate(2), appointmentTime: "10:00", appointmentLocation: "Clinic" })
-    .expect(201);
-  const p = await mongoose.model("Patient").findById(patient._id);
-  const appointmentId = p.appointments[0].appointmentId;
-  const set = { date: new Date(`${dayKey}T00:00:00Z`), status };
-  await mongoose.model("Patient").updateOne({ _id: patient._id, "appointments.appointmentId": appointmentId },
-    { $set: { "appointments.$.appointmentDate": set.date, "appointments.$.appointmentStatus": status } });
-  await mongoose.model("Doctor").updateOne({ _id: doctor._id, "appointments.appointmentId": appointmentId },
-    { $set: { "appointments.$.appointmentDate": set.date, "appointments.$.appointmentStatus": status } });
-  return { doctorToken, doctor, patientToken, patient, appointmentId };
-};
+const { visitOn, todayKey } = h;
 
 const join = (token, id) => h.api().post(`/api/visits/${id}/join`).set("Authorization", token);
 

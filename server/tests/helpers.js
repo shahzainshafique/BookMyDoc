@@ -103,7 +103,30 @@ const uploadsDir = path.join(__dirname, "../uploads");
 const listUploads = () =>
   fs.existsSync(uploadsDir) ? new Set(fs.readdirSync(uploadsDir)) : new Set();
 
+// A visit booked through the API, then moved to the given day (YYYY-MM-DD)
+// and status straight in the database, since booking refuses past times.
+const visitOn = async (dayKey, status = "pending", { doctorOverrides = {}, patientOverrides = {} } = {}) => {
+  const { token: doctorToken, doctor } = await signUpAndLoginDoctor(doctorOverrides);
+  const { token: patientToken, patient } = await signUpAndLoginPatient(patientOverrides);
+  await api().post("/api/patient/book-appointment").set("Authorization", patientToken)
+    .send({ doctorId: doctor._id, appointmentDate: futureDate(2), appointmentTime: "10:00", appointmentLocation: "Clinic" })
+    .expect(201);
+  const p = await mongoose.model("Patient").findById(patient._id);
+  const appointmentId = p.appointments[p.appointments.length - 1].appointmentId;
+  const set = {
+    "appointments.$.appointmentDate": new Date(`${dayKey}T00:00:00Z`),
+    "appointments.$.appointmentStatus": status,
+  };
+  await mongoose.model("Patient").updateOne({ _id: patient._id, "appointments.appointmentId": appointmentId }, { $set: set });
+  await mongoose.model("Doctor").updateOne({ _id: doctor._id, "appointments.appointmentId": appointmentId }, { $set: set });
+  return { doctorToken, doctor, patientToken, patient, appointmentId };
+};
+
+const todayKey = () => new Date().toISOString().slice(0, 10);
+
 module.exports = {
+  visitOn,
+  todayKey,
   api,
   startDb,
   clearDb,

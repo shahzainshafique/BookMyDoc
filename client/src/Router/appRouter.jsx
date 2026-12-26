@@ -20,6 +20,8 @@ import DoctorLabReports from "../Pages/dashboard/doctor/LabReports";
 import HealthTimeline from "../Pages/dashboard/patient/HealthTimeline";
 import PatientRecords from "../Pages/dashboard/doctor/PatientRecords";
 import SymptomChecker from "../Pages/dashboard/patient/SymptomChecker";
+import DoctorVisitNotes from "../Pages/visit/DoctorVisitNotes";
+import PatientVisitNotes from "../Pages/visit/PatientVisitNotes";
 
 // The video call pulls in LiveKit, so it loads only when a visit is opened.
 const VideoVisit = lazy(() => import("../Pages/visit/VideoVisit"));
@@ -145,6 +147,22 @@ const AppRouter = () => {
               allowedUser={"patient"}
             >
               <LabReports />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/doctor/visit/:appointmentId/notes"
+          element={
+            <ProtectedRoute redirectUrl={"/logindoc"} allowedUser={"doctor"}>
+              <DoctorVisitNotes />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/patient/visit/:appointmentId/notes"
+          element={
+            <ProtectedRoute redirectUrl={"/patient/login"} allowedUser={"patient"}>
+              <PatientVisitNotes />
             </ProtectedRoute>
           }
         />
