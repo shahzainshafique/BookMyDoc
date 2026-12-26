@@ -146,7 +146,6 @@ const openBrowser = (url) => {
     if (!(await portFree(port))) fail(`Port ${port} (for the ${what}) is in use. Stop whatever is using it, or an earlier npm run demo, and try again.`);
   }
 
-  const video = wantVideo && (await ensureLivekit());
 
   let db = null;
   let mongoUri = setting("MONGODB_URI");
@@ -190,7 +189,7 @@ const openBrowser = (url) => {
   process.on("SIGINT", () => stop(0));
   process.on("SIGTERM", () => stop(0));
 
-  const run = (name, cmd, args, opts) => {
+  const run = (name, cmd, args, opts, { optional = false } = {}) => {
     const child = args
       ? spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"], ...opts })
       : spawn(cmd, { stdio: ["ignore", "pipe", "pipe"], shell: true, ...opts });
@@ -206,10 +205,12 @@ const openBrowser = (url) => {
     relay(child.stdout, process.stdout);
     relay(child.stderr, process.stderr);
     child.on("error", (error) => {
+      if (optional) return;
       warn(`Couldn't start the ${name}: ${error.message}`);
       stop(1);
     });
     child.on("exit", (code) => {
+      if (optional) return;
       if (!stopping) {
         warn(`The ${name} stopped (exit code ${code}).`);
         stop(1);
@@ -219,9 +220,31 @@ const openBrowser = (url) => {
     return child;
   };
 
+  let video = wantVideo && (await ensureLivekit());
   if (video) {
     say("Starting LiveKit…");
-    run("livekit", LIVEKIT_BIN, ["--dev", "--bind", "127.0.0.1", "--node-ip", "127.0.0.1", "--port", String(LIVEKIT_PORT)], {});
+    const livekit = run(
+      "livekit",
+      LIVEKIT_BIN,
+      ["--dev", "--bind", "127.0.0.1", "--node-ip", "127.0.0.1", "--port", String(LIVEKIT_PORT)],
+      {},
+      { optional: true }
+    );
+    // Security software (Windows Smart App Control, antivirus) can refuse
+    // to run the media server. Then carry on without video.
+    const started = await new Promise((resolve) => {
+      livekit.once("error", () => resolve(false));
+      livekit.once("exit", () => resolve(false));
+      setTimeout(() => resolve(true), 2000);
+    });
+    if (!started) {
+      video = false;
+      warn(
+        IS_WINDOWS
+          ? "Windows blocked LiveKit's media server (Smart App Control or antivirus), so video visits are off. Everything else works."
+          : "LiveKit's media server didn't start, so video visits are off. Everything else works."
+      );
+    }
   }
 
   say("Starting the API with the demo data…");
