@@ -74,3 +74,16 @@ export const newAppointmentSchema = object({
   patientId: string().required("Choose a patient, or add a walk-in"),
   appointmentLocation: string().trim().required("Enter where the visit happens"),
 });
+
+// The symptom checker. Age is optional; when given it is a whole number.
+export const symptomSchema = object({
+  description: string()
+    .trim()
+    .min(10, "Describe your symptoms in a sentence or two")
+    .max(1500, "Keep it under 1500 characters")
+    .required("Describe your symptoms in a sentence or two"),
+  age: string()
+    .trim()
+    .test("age", "Enter an age from 0 to 120", (v) => !v || (/^\d{1,3}$/.test(v) && Number(v) <= 120)),
+  duration: string(),
+});
