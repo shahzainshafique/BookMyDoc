@@ -190,9 +190,17 @@ const openBrowser = (url) => {
   process.on("SIGTERM", () => stop(0));
 
   const run = (name, cmd, args, opts, { optional = false } = {}) => {
-    const child = args
-      ? spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"], ...opts })
-      : spawn(cmd, { stdio: ["ignore", "pipe", "pipe"], shell: true, ...opts });
+    let child;
+    try {
+      child = args
+        ? spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"], ...opts })
+        : spawn(cmd, { stdio: ["ignore", "pipe", "pipe"], shell: true, ...opts });
+    } catch (error) {
+      // Windows throws right away (spawn UNKNOWN) when security software
+      // refuses to run the program.
+      if (optional) return null;
+      throw error;
+    }
     const prefix = `\x1b[2m[${name}]\x1b[0m `;
     const relay = (stream, out) =>
       stream.on("data", (chunk) =>
@@ -232,7 +240,7 @@ const openBrowser = (url) => {
     );
     // Security software (Windows Smart App Control, antivirus) can refuse
     // to run the media server. Then carry on without video.
-    const started = await new Promise((resolve) => {
+    const started = livekit && await new Promise((resolve) => {
       livekit.once("error", () => resolve(false));
       livekit.once("exit", () => resolve(false));
       setTimeout(() => resolve(true), 2000);
