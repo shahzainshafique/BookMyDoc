@@ -32,7 +32,7 @@ The full plan is in [docs/superpowers/specs/2026-12-25-showcase-roadmap-design.m
 1. **Lab reports with AI summaries.** Done. Patients and their doctors upload a PDF or photo; Claude writes a plain summary, a clinical summary and a flagged results table, within daily cost limits. Live summaries need an `ANTHROPIC_API_KEY`.
 2. **Patient health timeline.** Done. Patients see visits and lab reports on one timeline under My health; doctors see each patient's record under Patient records.
 3. **AI symptom checker.** Done. Suggests a specialty and how soon, links straight to booking, and answers emergency signs with a fixed safety check before any AI call.
-4. Video visits.
+4. **Video visits.** Done. LiveKit calls between the doctor and patient on the day of a visit, with a camera check, screen sharing and a seeded demo visit both demo accounts can join.
 5. AI visit notes from the video transcript.
 6. Live chat between doctor and patient.
 

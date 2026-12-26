@@ -5,6 +5,7 @@ import PropTypes from "prop-types";
 
 import SlotPicker from "../../../Components/common/SlotPicker";
 import Modal from "../../../Components/common/Modal";
+import JoinVisitLink from "../../../Components/video/JoinVisitLink";
 import PatientShell from "../../../Components/dashboard/patient/workspace/PatientShell";
 import usePatientCall from "../../../Hooks/usePatientCall";
 import { localDayKey } from "../../../Helpers/dates";
@@ -102,6 +103,7 @@ const UpcomingCard = ({ appt, onReschedule, onCancel, first }) => {
       </div>
       <div className="flex flex-wrap items-center gap-2 px-1 sm:pr-2">
         <StatusPill status={appt.appointmentStatus} />
+        <JoinVisitLink appt={appt} role="patient" />
         <button
           type="button"
           onClick={() => onReschedule(appt)}
@@ -144,6 +146,8 @@ const PastRow = ({ appt }) => {
           {appt.doctor?.specialization || "General practice"}, {appt.appointmentTime || "no time"}
         </span>
       </span>
+      {/* A visit earlier today that hasn't been closed can still be joined. */}
+      <JoinVisitLink appt={appt} role="patient" />
       <StatusPill status={appt.appointmentStatus} />
     </li>
   );

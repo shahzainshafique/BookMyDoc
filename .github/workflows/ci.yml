@@ -71,6 +71,9 @@ jobs:
         working-directory: e2e
       - run: npx playwright install --with-deps chromium
         working-directory: e2e
+      - name: Download the LiveKit media server for the video visit tests
+        run: ./get-livekit.sh
+        working-directory: e2e
       - run: npx playwright test
         working-directory: e2e
       - name: Keep the report when a test fails

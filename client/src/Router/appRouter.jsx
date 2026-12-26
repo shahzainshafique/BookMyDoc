@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
 import RegisterDoctor from "../Pages/auth/doctor/RegisterDoctor";
 import Landing from "../Pages/landing/landing";
@@ -19,6 +20,10 @@ import DoctorLabReports from "../Pages/dashboard/doctor/LabReports";
 import HealthTimeline from "../Pages/dashboard/patient/HealthTimeline";
 import PatientRecords from "../Pages/dashboard/doctor/PatientRecords";
 import SymptomChecker from "../Pages/dashboard/patient/SymptomChecker";
+
+// The video call pulls in LiveKit, so it loads only when a visit is opened.
+const VideoVisit = lazy(() => import("../Pages/visit/VideoVisit"));
+const visitFallback = <div className="min-h-screen bg-forest" />;
 
 const AppRouter = () => {
   return (
@@ -140,6 +145,26 @@ const AppRouter = () => {
               allowedUser={"patient"}
             >
               <LabReports />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/doctor/visit/:appointmentId"
+          element={
+            <ProtectedRoute redirectUrl={"/logindoc"} allowedUser={"doctor"}>
+              <Suspense fallback={visitFallback}>
+                <VideoVisit role="doctor" />
+              </Suspense>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/patient/visit/:appointmentId"
+          element={
+            <ProtectedRoute redirectUrl={"/patient/login"} allowedUser={"patient"}>
+              <Suspense fallback={visitFallback}>
+                <VideoVisit role="patient" />
+              </Suspense>
             </ProtectedRoute>
           }
         />

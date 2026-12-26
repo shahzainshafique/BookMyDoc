@@ -1,0 +1,70 @@
+/* LiveKit's call UI in the app's forest and coral. */
+.bmd-visit {
+  --lk-bg: #10241d;
+  --lk-bg2: #1b3529;
+  --lk-bg3: #24432f;
+  --lk-bg4: #2e5240;
+  --lk-bg5: #3d5a4e;
+  --lk-fg: #ffffff;
+  --lk-fg5: #b7c7bf;
+  --lk-border-color: rgba(255, 255, 255, 0.12);
+  --lk-accent-bg: #ff6b4a;
+  --lk-accent-fg: #ffffff;
+  --lk-accent2: #ff8e73;
+  --lk-accent3: #e5502f;
+  --lk-accent4: #ffe2da;
+  --lk-danger: #e5502f;
+  --lk-danger-fg: #ffffff;
+  --lk-danger2: #ff6b4a;
+  --lk-danger3: #ff8e73;
+  --lk-control-bg: #1b3529;
+  --lk-control-hover-bg: #2e5240;
+  --lk-control-active-bg: #3d5a4e;
+  --lk-control-active-hover-bg: #4b6a5d;
+  --lk-border-radius: 20px;
+  --lk-font-family: Geist, ui-sans-serif, system-ui, sans-serif;
+}
+.bmd-visit .lk-participant-tile {
+  border-radius: 24px;
+  overflow: hidden;
+}
+.bmd-visit .lk-participant-metadata-item {
+  border-radius: 999px;
+  padding: 0.2rem 0.6rem;
+}
+.bmd-visit .lk-control-bar {
+  border-top: 0;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.bmd-visit .lk-control-bar .lk-button,
+.bmd-visit .lk-control-bar .lk-disconnect-button,
+.bmd-visit .lk-control-bar .lk-button-group {
+  border-radius: 999px;
+}
+.bmd-visit .lk-control-bar .lk-button-group > .lk-button:first-child {
+  border-radius: 999px 0 0 999px;
+}
+.bmd-visit .lk-control-bar .lk-button-group > .lk-button:last-child {
+  border-radius: 0 999px 999px 0;
+}
+.bmd-visit .lk-control-bar .lk-button,
+.bmd-visit .lk-control-bar .lk-disconnect-button {
+  height: 2.75rem;
+  padding: 0 1.1rem;
+  font-weight: 600;
+}
+/* Your own small view: no name strip or speaking outline, just "You". */
+.bmd-visit .bmd-self .lk-participant-metadata {
+  display: none;
+}
+.bmd-visit .bmd-self .lk-participant-tile {
+  border-radius: 0;
+}
+.bmd-visit .bmd-self .lk-participant-tile[data-lk-speaking="true"]:not([data-lk-source="screen_share"])::after {
+  display: none;
+}
+.bmd-visit .bmd-self video {
+  transform: scaleX(-1);
+}

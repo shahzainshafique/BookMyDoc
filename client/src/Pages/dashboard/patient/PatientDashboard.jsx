@@ -1,3 +1,4 @@
+import JoinVisitLink from "../../../Components/video/JoinVisitLink";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useSelector } from "react-redux";
@@ -186,6 +187,7 @@ const PatientDashboard = () => {
               <div className="mt-1 text-[15px] text-white/90">Pick a doctor below to book a visit.</div>
             </div>
           )}
+          {nextVisit && <JoinVisitLink appt={nextVisit} role="patient" tone="white" />}
           {nextVisit && (
             <Link
               to="/patient/appointments"
