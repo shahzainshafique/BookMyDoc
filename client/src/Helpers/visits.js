@@ -33,3 +33,8 @@ export const greeting = (hour) => {
 
 export const specialtiesOf = (doctors) =>
   [...new Set(doctors.map((d) => d.specialization).filter(Boolean))];
+
+// Whether the video visit for an appointment can be joined: it is still
+// open and booked for today (the whole day, so a late start still works).
+export const canJoinToday = (appt, todayKey) =>
+  isOpen(appt?.appointmentStatus) && Boolean(appt?.appointmentStatus) && visitDayKey(appt?.appointmentDate) === todayKey;

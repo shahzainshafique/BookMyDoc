@@ -96,10 +96,10 @@ cd server && npm test        # Jest + Supertest against an in-memory MongoDB rep
 cd client && npm run lint
 cd client && npm test        # Vitest: calendar and statistics helpers
 cd client && npm run build
-cd e2e && npm ci && npx playwright install chromium && npx playwright test
+cd e2e && npm ci && npx playwright install chromium && ./get-livekit.sh && npx playwright test
 ```
 
-The browser tests (`e2e/`) start a fresh in-memory MongoDB and the API in demo mode, open the app in Chromium and walk the patient's book, reschedule and cancel flows and the doctor's dashboard, week calendar and statistics. They need the server's and client's `npm ci` done first.
+The browser tests (`e2e/`) start a fresh in-memory MongoDB and the API in demo mode, open the app in Chromium and walk the patient's book, reschedule and cancel flows and the doctor's dashboard, week calendar and statistics. They need the server's and client's `npm ci` done first. `get-livekit.sh` downloads LiveKit's open-source media server into `e2e/.bin`; the tests then start it on localhost and make a real two-person video call between two browsers with fake cameras. Without it, the video tests are skipped.
 
 The server tests download a MongoDB binary on first run. To use one you already have, set `MONGOMS_SYSTEM_BINARY=/path/to/mongod`.
 
@@ -140,6 +140,16 @@ Doctors get the same view under **Patient records**, one patient at a time: thei
 Safety comes first and doesn't depend on AI: the server checks the text for emergency signs (chest pain, stroke signs, serious breathing trouble, collapse or seizure, heavy bleeding, severe allergic reactions, overdose or poisoning, and thoughts of self-harm) and answers at once with "Get emergency help now", without calling the model or offering a booking. Signs the person says they don't have ("no chest pain") are ignored.
 
 Everything else goes to Claude (`claude-opus-5-6`, structured output, refusal fallbacks on), which must pick a specialty from those the app's doctors actually have, plus General Practice. Calls count against the same daily limits as lab reports. Three worked examples on the page have answers stored in advance, so the demo works without an `ANTHROPIC_API_KEY`; without a key, other text gets a message saying the checker is off. Nothing the patient types is stored.
+
+## Video visits
+
+On the day of a visit, both the doctor and the patient get a **Join video visit** button: on the doctor's list for today, and on the patient's appointments. It opens a camera and microphone check, then the call: the other person large (or their shared screen), yourself small, with microphone, camera, screen share and leave controls. Leaving offers a way back in.
+
+Calls run on [LiveKit](https://livekit.io), an open-source WebRTC media server. The API (`POST /api/visits/:appointmentId/join`) checks that the signed-in user is the doctor or patient on that appointment, that it isn't cancelled or completed, and that it is booked for today, then returns a two-hour token for that visit's room only. The LiveKit secret never reaches the browser, and the call code loads only when a visit is opened.
+
+To switch it on, create a free project at [cloud.livekit.io](https://cloud.livekit.io) and set `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` on the server. Without them the button stays hidden. Because LiveKit is open source, the same app can later run on a self-hosted LiveKit server instead, by changing those three settings.
+
+In the demo, the demo doctor's 16:00 visit today is with the demo patient. Open "Try as doctor" in one browser and "Try as patient" in another (or a private window) to join both sides of the same call. Someone who joins alone sees "Waiting for … to join" with that hint.
 
 ## Project layout
 

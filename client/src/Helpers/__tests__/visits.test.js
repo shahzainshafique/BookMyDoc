@@ -69,3 +69,16 @@ describe("specialtiesOf", () => {
     ).toEqual(["Cardiology", "Dermatology"]);
   });
 });
+
+describe("canJoinToday", () => {
+  test("an open visit booked for today can be joined, all day", async () => {
+    const { canJoinToday } = await import("../visits");
+    const appt = (day, status = "pending") => ({ appointmentDate: `${day}T00:00:00.000Z`, appointmentStatus: status });
+    expect(canJoinToday(appt("2026-12-26"), "2026-12-26")).toBe(true);
+    expect(canJoinToday(appt("2026-12-26", "rescheduled"), "2026-12-26")).toBe(true);
+    expect(canJoinToday(appt("2026-12-27"), "2026-12-26")).toBe(false);
+    expect(canJoinToday(appt("2026-12-26", "cancelled"), "2026-12-26")).toBe(false);
+    expect(canJoinToday(appt("2026-12-26", "completed"), "2026-12-26")).toBe(false);
+    expect(canJoinToday({}, "2026-12-26")).toBe(false);
+  });
+});

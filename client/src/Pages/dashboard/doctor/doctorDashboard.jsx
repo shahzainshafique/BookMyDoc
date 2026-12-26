@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import DoctorShell from "../../../Components/dashboard/doctor/workspace/DoctorShell";
+import JoinVisitLink from "../../../Components/video/JoinVisitLink";
 import Avatar from "../../../Components/dashboard/doctor/workspace/Avatar";
 import BarChart from "../../../Components/dashboard/doctor/workspace/BarChart";
 import StatusChip from "../../../Components/dashboard/doctor/workspace/StatusChip";
@@ -187,7 +188,8 @@ const DoctorDashboard = () => {
                 </span>
                 <StatusChip kind={kind} />
                 {kind === "booked" && a.patient && (
-                  <span className="flex gap-2">
+                  <span className="flex flex-wrap gap-2">
+                    <JoinVisitLink appt={a} role="doctor" />
                     <button
                       type="button"
                       onClick={() => openReschedule(a)}

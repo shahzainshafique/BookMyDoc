@@ -49,6 +49,14 @@ describe("buildDemoData", () => {
     expect(today).toHaveLength(4);
   });
 
+  test("puts the demo patient in one of today's visits, so the video demo works from both sides", () => {
+    const today = data.doctors[0].appointments.filter((a) => dayKey(a.appointmentDate) === "2027-03-10");
+    const shared = today.filter((a) => String(a.patient) === String(data.patients[0]._id));
+    expect(shared).toHaveLength(1);
+    expect(shared[0].appointmentStatus).toBe("pending");
+    expect(data.patients[0].appointments.some((a) => a.appointmentId === shared[0].appointmentId)).toBe(true);
+  });
+
   test("books every appointment inside the doctor's working hours", () => {
     for (const doctor of data.doctors) {
       for (const a of doctor.appointments) {

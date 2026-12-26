@@ -103,8 +103,10 @@ const buildDemoData = (now) => {
   const cycle = (list, i) => list[i % list.length];
 
   // Demo doctor: 4 today, 6 over the next two weeks, 10 in the past month.
+  // The 16:00 visit is with the demo patient, so a visitor can open both
+  // demos and join the same video visit from each side.
   ["09:30", "11:00", "14:00", "16:00"].forEach((t, i) =>
-    book(demoDoctor, cycle(otherPatients, i), 0, 1, "pending", t)
+    book(demoDoctor, i === 3 ? demoPatient : cycle(otherPatients, i), 0, 1, "pending", t)
   );
   for (let i = 0; i < 6; i++) book(demoDoctor, cycle(otherPatients, i + 4), 1 + i * 2, 1, "pending");
   for (let i = 0; i < 10; i++) {

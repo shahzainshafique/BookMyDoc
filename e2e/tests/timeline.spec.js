@@ -29,7 +29,8 @@ test("a doctor reads a patient's record and jumps to a report", async ({ page })
   await page.getByRole("link", { name: "Patient records" }).click();
   await page.getByLabel("Patient").selectOption({ label: "Alex Morgan" });
 
-  await expect(page.getByText("Visit with you")).toBeVisible();
+  // One past visit and today's video visit.
+  await expect(page.getByText("Visit with you")).toHaveCount(2);
   await expect(page.getByTestId("count-visits")).toHaveText("1");
   await page.getByRole("listitem").filter({ hasText: "Complete blood count" }).getByRole("link", { name: "Read report" }).click();
   await page.waitForURL("**/doctor/reports?patient=*");
