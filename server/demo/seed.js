@@ -113,10 +113,9 @@ const resetDemo = async ({ now = new Date() } = {}) => {
   const session = await mongoose.startSession();
   try {
     await session.withTransaction(async () => {
-      const [oldDoctors, oldPatients] = await Promise.all([
-        Doctor.find({ isDemo: true }, "_id").session(session),
-        Patient.find({ isDemo: true }, "_id").session(session),
-      ]);
+      // One operation at a time: a transaction can't run two at once.
+      const oldDoctors = await Doctor.find({ isDemo: true }, "_id").session(session);
+      const oldPatients = await Patient.find({ isDemo: true }, "_id").session(session);
       const doctorIds = oldDoctors.map((d) => d._id);
       oldDoctorIds = doctorIds;
       const patientIds = oldPatients.map((p) => p._id);

@@ -1,5 +1,5 @@
 const mongoose = require("mongoose");
-const bcrypt = require("bcrypt");
+const bcrypt = require("bcryptjs");
 
 const doctorSchema = mongoose.Schema({
   firstname: {
@@ -102,20 +102,9 @@ const doctorSchema = mongoose.Schema({
 });
 
 
-doctorSchema.pre("save", function (next) {
-  const doctor = this;
-
-  if (!doctor.isModified("password")) return next();
-
-  bcrypt.genSalt(10, function (err, salt) {
-    if (err) return next(err);
-
-    bcrypt.hash(doctor.password, salt, function (err, hash) {
-      if (err) return next(err);
-      doctor.password = hash;
-      next();
-    });
-  });
+doctorSchema.pre("save", async function () {
+  if (!this.isModified("password")) return;
+  this.password = await bcrypt.hash(this.password, await bcrypt.genSalt(10));
 });
 doctorSchema.methods.comparePassword = function (candidatePassword, cb) {
   bcrypt.compare(candidatePassword, this.password, function (err, isMatch) {
