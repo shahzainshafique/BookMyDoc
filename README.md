@@ -127,6 +127,12 @@ Summaries are made in the background: the upload returns at once and the page ch
 
 Without `ANTHROPIC_API_KEY`, uploads still work and are marked as having no AI summary. The demo accounts come with three sample reports whose summaries were written in advance, so the feature can be shown without a key. Claude Opus 5.6 requires 30-day data retention on the Anthropic account; the demo holds only made-up data.
 
+## Health timeline
+
+**My health** shows a patient's visits and lab reports on one timeline: upcoming visits first, then everything else month by month, newest first. Counts at the top give visits seen, lab reports, and results flagged out of range, and chips narrow the list to visits or reports. Each report links to its full summary.
+
+Doctors get the same view under **Patient records**, one patient at a time: their own visits with that patient and all of the patient's lab reports. Visits with other doctors stay private to the patient.
+
 ## Project layout
 
 ```

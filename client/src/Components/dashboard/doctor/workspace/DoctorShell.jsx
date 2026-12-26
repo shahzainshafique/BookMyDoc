@@ -3,7 +3,7 @@ import PropTypes from "prop-types";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import useActiveNavInView from "../../../../Hooks/useActiveNavInView";
 import { useDispatch, useSelector } from "react-redux";
-import { RxDashboard, RxCalendar, RxBarChart, RxFileText, RxPerson, RxExit } from "react-icons/rx";
+import { RxDashboard, RxCalendar, RxBarChart, RxFileText, RxPerson, RxPeople, RxExit } from "react-icons/rx";
 import { deleteCookie } from "../../../../Helpers/cookies";
 import { logoutSuccess } from "../../../../Features/authSlice";
 import useDocCall from "../../../../Hooks/useDocCall";
@@ -14,6 +14,7 @@ const NAV = [
   { name: "Dashboard", icon: RxDashboard, url: "/docdash" },
   { name: "Calendar", icon: RxCalendar, url: "/doctor/calendar" },
   { name: "Statistics", icon: RxBarChart, url: "/doctor/statistics" },
+  { name: "Patient records", icon: RxPeople, url: "/doctor/patients" },
   { name: "Lab reports", icon: RxFileText, url: "/doctor/reports" },
   { name: "Profile", icon: RxPerson, url: "/doctor/profile" },
 ];
