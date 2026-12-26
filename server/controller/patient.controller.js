@@ -1,3 +1,4 @@
+const { notifyAppointment } = require("../lib/notifyAppointment");
 const Patient = require("../models/Patients.model");
 const { slotProblem } = require("../lib/bookingCheck");
 const mongoose = require("mongoose");
@@ -133,6 +134,7 @@ exports.bookAppointment = async (req, res) => {
       await session.commitTransaction();
       session.endSession();
 
+      notifyAppointment("booked", { doctorId, patientId, appointmentId, actor: "patient" });
       return res.status(201).send({
         message: "Appointment booked successfully",
         appointment: {
@@ -255,6 +257,7 @@ exports.cancelAppointment = async (req, res) => {
       "appointments.$.appointmentStatus": "cancelled",
     });
     if (!changed) return res.status(409).send({ error: MESSAGES.closed });
+    notifyAppointment("cancelled", { doctorId, patientId, appointmentId, actor: "patient" });
     return res.status(200).send({ message: "Appointment cancelled successfully" });
   } catch (error) {
     console.error("Error cancelling appointment:", error);
@@ -281,6 +284,10 @@ exports.reScheduleAppointment = async (req, res) => {
       "appointments.$.appointmentStatus": "rescheduled",
     });
     if (!changed) return res.status(409).send({ error: MESSAGES.closed });
+    const { appointmentDate, appointmentTime } = found.appointment;
+    notifyAppointment("rescheduled", {
+      doctorId, patientId, appointmentId, actor: "patient", previous: { appointmentDate, appointmentTime },
+    });
     return res.status(200).send({ message: "Appointment rescheduled successfully" });
   } catch (error) {
     console.error("Error rescheduling appointment:", error);
