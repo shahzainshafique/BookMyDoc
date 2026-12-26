@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import PatientShell from "../../../Components/dashboard/patient/workspace/PatientShell";
 import ReportUpload from "../../../Components/reports/ReportUpload";
 import ReportList from "../../../Components/reports/ReportList";
@@ -9,11 +10,13 @@ import useReports from "../../../Hooks/useReports";
 // plain language and its results flagged against the printed ranges.
 const LabReports = () => {
   const { reports, loadError, reload, upload, retry, remove, openOriginal } = useReports();
-  const [selectedId, setSelectedId] = useState(null);
+  const [params] = useSearchParams();
+  const [selectedId, setSelectedId] = useState(params.get("report"));
 
   // Keep a report selected: the newest one unless the patient picked another.
   useEffect(() => {
-    if (!reports?.length) return setSelectedId(null);
+    if (!reports) return;
+    if (!reports.length) return setSelectedId(null);
     if (!reports.some((r) => r._id === selectedId)) setSelectedId(reports[0]._id);
   }, [reports, selectedId]);
 

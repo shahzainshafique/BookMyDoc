@@ -2,7 +2,7 @@ import PropTypes from "prop-types";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import useActiveNavInView from "../../../../Hooks/useActiveNavInView";
 import { useDispatch, useSelector } from "react-redux";
-import { RxMagnifyingGlass, RxCalendar, RxFileText, RxExit } from "react-icons/rx";
+import { RxMagnifyingGlass, RxCalendar, RxFileText, RxActivityLog, RxExit } from "react-icons/rx";
 import { deleteCookie } from "../../../../Helpers/cookies";
 import { logoutSuccess } from "../../../../Features/authSlice";
 import Avatar from "../../doctor/workspace/Avatar";
@@ -10,6 +10,7 @@ import Avatar from "../../doctor/workspace/Avatar";
 const NAV = [
   { name: "Find a doctor", icon: RxMagnifyingGlass, url: "/patientdash" },
   { name: "My appointments", icon: RxCalendar, url: "/patient/appointments" },
+  { name: "My health", icon: RxActivityLog, url: "/patient/timeline" },
   { name: "Lab reports", icon: RxFileText, url: "/patient/reports" },
 ];
 

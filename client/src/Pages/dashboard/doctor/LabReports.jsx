@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
+import { useSearchParams } from "react-router-dom";
 import DoctorShell from "../../../Components/dashboard/doctor/workspace/DoctorShell";
 import ReportUpload from "../../../Components/reports/ReportUpload";
 import ReportList from "../../../Components/reports/ReportList";
@@ -15,11 +16,12 @@ const DoctorLabReports = () => {
   const doctorId = useSelector((state) => state.auth.doctorId);
   const { getPatients } = useDocCall();
   const [patients, setPatients] = useState([]);
-  const [patientId, setPatientId] = useState("");
+  const [params] = useSearchParams();
+  const [patientId, setPatientId] = useState(params.get("patient") || "");
   const { reports, loadError, reload, upload, retry, remove, openOriginal } = useReports({
     patientId: patientId || undefined,
   });
-  const [selectedId, setSelectedId] = useState(null);
+  const [selectedId, setSelectedId] = useState(params.get("report"));
 
   useEffect(() => {
     let cancelled = false;
@@ -32,7 +34,8 @@ const DoctorLabReports = () => {
   }, [getPatients, doctorId]);
 
   useEffect(() => {
-    if (!reports?.length) return setSelectedId(null);
+    if (!reports) return;
+    if (!reports.length) return setSelectedId(null);
     if (!reports.some((r) => r._id === selectedId)) setSelectedId(reports[0]._id);
   }, [reports, selectedId]);
 

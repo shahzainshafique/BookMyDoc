@@ -30,7 +30,7 @@ The full plan is in [docs/superpowers/specs/2026-12-25-showcase-roadmap-design.m
 **Phase 3: advanced, each with its own short design first**
 
 1. **Lab reports with AI summaries.** Done. Patients and their doctors upload a PDF or photo; Claude writes a plain summary, a clinical summary and a flagged results table, within daily cost limits. Live summaries need an `ANTHROPIC_API_KEY`.
-2. Patient health timeline.
+2. **Patient health timeline.** Done. Patients see visits and lab reports on one timeline under My health; doctors see each patient's record under Patient records.
 3. AI symptom checker that links to booking.
 4. Video visits.
 5. AI visit notes from the video transcript.
