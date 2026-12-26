@@ -2,15 +2,19 @@ import PropTypes from "prop-types";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import useActiveNavInView from "../../../../Hooks/useActiveNavInView";
 import { useDispatch, useSelector } from "react-redux";
-import { RxMagnifyingGlass, RxCalendar, RxFileText, RxActivityLog, RxQuestionMarkCircled, RxExit } from "react-icons/rx";
+import { RxMagnifyingGlass, RxCalendar, RxFileText, RxActivityLog, RxQuestionMarkCircled, RxExit, RxChatBubble } from "react-icons/rx";
 import { deleteCookie } from "../../../../Helpers/cookies";
 import { logoutSuccess } from "../../../../Features/authSlice";
+import { closeRealtime } from "../../../../Helpers/realtime";
+import useUnreadMessages from "../../../../Hooks/useUnreadMessages";
+import UnreadBadge from "../../../chat/UnreadBadge";
 import Avatar from "../../doctor/workspace/Avatar";
 
 const NAV = [
   { name: "Find a doctor", icon: RxMagnifyingGlass, url: "/patientdash" },
   { name: "Check symptoms", icon: RxQuestionMarkCircled, url: "/patient/symptoms" },
   { name: "My appointments", icon: RxCalendar, url: "/patient/appointments" },
+  { name: "Messages", icon: RxChatBubble, url: "/patient/messages", badge: true },
   { name: "My health", icon: RxActivityLog, url: "/patient/timeline" },
   { name: "Lab reports", icon: RxFileText, url: "/patient/reports" },
 ];
@@ -23,7 +27,10 @@ const PatientShell = ({ children }) => {
   const dispatch = useDispatch();
   const name = useSelector((state) => state.auth.patientName);
 
+  const unread = useUnreadMessages();
+
   const logout = () => {
+    closeRealtime();
     deleteCookie("authToken");
     deleteCookie("userType");
     dispatch(logoutSuccess());
@@ -44,7 +51,7 @@ const PatientShell = ({ children }) => {
           </button>
         </div>
         <nav ref={navRef} aria-label="Patient" className="flex lg:flex-col gap-1 overflow-x-auto pt-2 lg:pt-0">
-          {NAV.map(({ name: label, icon: Icon, url }) => (
+          {NAV.map(({ name: label, icon: Icon, url, badge }) => (
             <NavLink
               key={url}
               to={url}
@@ -56,8 +63,13 @@ const PatientShell = ({ children }) => {
                 }`
               }
             >
-              <Icon aria-hidden="true" className="text-lg" />
-              {label}
+              {({ isActive }) => (
+                <>
+                  <Icon aria-hidden="true" className="text-lg" />
+                  {label}
+                  {badge && <UnreadBadge count={unread} active={isActive} />}
+                </>
+              )}
             </NavLink>
           ))}
         </nav>

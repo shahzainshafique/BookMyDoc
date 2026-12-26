@@ -3,6 +3,8 @@ const Doctor = require("../models/Doctors.model");
 const Patient = require("../models/Patients.model");
 const LabReport = require("../models/LabReport.model");
 const VisitNote = require("../models/VisitNote.model");
+const Message = require("../models/Message.model");
+const { DEMO_THREADS } = require("./demoMessages");
 const { DEMO_TRANSCRIPT, DEMO_NOTES } = require("./demoVisitNote");
 const { saveFile, deleteFilesByOwner } = require("../config/fileStore");
 const { buildLabPdf } = require("./samplePdf");
@@ -82,6 +84,28 @@ const seedVisitNote = async (data) => {
   });
 };
 
+// A few chat threads with the demo doctor, with unread messages on both sides.
+const seedMessages = async (data, now) => {
+  const [demoDoctor] = data.doctors;
+  const rows = [];
+  for (const [patientIndex, lines] of DEMO_THREADS) {
+    const patient = data.patients[patientIndex];
+    for (const [from, text, minutesAgo, read] of lines) {
+      const createdAt = new Date(now.getTime() - minutesAgo * 60000);
+      rows.push({
+        doctor: demoDoctor._id,
+        patient: patient._id,
+        from,
+        text,
+        createdAt,
+        readAt: read ? new Date(createdAt.getTime() + 5 * 60000) : null,
+        isDemo: true,
+      });
+    }
+  }
+  await Message.insertMany(rows);
+};
+
 const resetDemo = async ({ now = new Date() } = {}) => {
   const data = buildDemoData(now);
   let oldDoctorIds = [];
@@ -103,6 +127,11 @@ const resetDemo = async ({ now = new Date() } = {}) => {
       );
 
       await VisitNote.deleteMany(
+        { $or: [{ isDemo: true }, { doctor: { $in: doctorIds } }, { patient: { $in: patientIds } }] },
+        { session }
+      );
+
+      await Message.deleteMany(
         { $or: [{ isDemo: true }, { doctor: { $in: doctorIds } }, { patient: { $in: patientIds } }] },
         { session }
       );
@@ -134,6 +163,7 @@ const resetDemo = async ({ now = new Date() } = {}) => {
   await deleteFilesByOwner([...oldDoctorIds, ...oldPatientIds]);
   await seedReports(data, now);
   await seedVisitNote(data);
+  await seedMessages(data, now);
 
   return {
     doctors: data.doctors.length,

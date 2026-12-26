@@ -159,15 +159,23 @@ After the call, **Write up notes** opens the doctor's notes page: the transcript
 
 The demo has a finished example: Alex Morgan's last visit with Dr. Sarah Mitchell, a follow-up on the blood count in the demo lab reports, with its transcript and shared notes.
 
+## Live chat
+
+**Messages** in the sidebar lists everyone the user has had an appointment with: a patient's doctors, or a doctor's patients. Either side can start a conversation. Messages arrive without reloading, the nav shows how many are unread, the sender sees "read" once the other person opens the conversation, and each side sees when the other is typing. Patients can also message a doctor from an appointment, and doctors from a patient's record.
+
+Messages are sent and loaded over the REST API (`/api/chat`), which checks on every request that the two people have had a visit together. Live updates go over [Socket.IO](https://socket.io) on the same port as the API: each browser signs in to its own room with the same token as the API, and the server pushes new messages, read receipts and typing notices there. If the connection drops, the page catches up from the API when it reconnects. Sending is limited to 20 messages a minute per account, and messages are up to 2000 characters.
+
+The demo has two threads with Dr. Sarah Mitchell: Alex Morgan asking about iron tablets, with an unread reply waiting for the patient, and Hannah Schmidt asking about a blood pressure reading, unread by the doctor.
+
 ## Project layout
 
 ```
 server/
   app.js              Express app (routes, middleware, error handling)
-  server.js           loads env, connects to MongoDB, starts listening
+  server.js           loads env, connects to MongoDB, starts the API and live updates
   config/             database connection and startup index fixes
   controller/         request handlers
-  lib/                emails, lab report AI, AI usage limits
+  lib/                emails, lab report AI, AI usage limits, live updates
   middleware/auth.js  token and role checks
   models/             Mongoose schemas
   routes/             URL to handler mapping

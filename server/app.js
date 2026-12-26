@@ -45,6 +45,7 @@ app.use("/api/reports", require("./routes/report.route"));
 app.use("/api/timeline", require("./routes/timeline.route"));
 app.use("/api/symptoms", require("./routes/symptom.route"));
 app.use("/api/visits", require("./routes/visit.route"));
+app.use("/api/chat", require("./routes/chat.route"));
 
 // Unknown routes and wrong HTTP methods.
 app.use((req, res) => res.status(404).send({ error: "Not found" }));

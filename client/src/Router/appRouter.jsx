@@ -21,6 +21,8 @@ import HealthTimeline from "../Pages/dashboard/patient/HealthTimeline";
 import PatientRecords from "../Pages/dashboard/doctor/PatientRecords";
 import SymptomChecker from "../Pages/dashboard/patient/SymptomChecker";
 import DoctorVisitNotes from "../Pages/visit/DoctorVisitNotes";
+import PatientMessages from "../Pages/dashboard/patient/Messages";
+import DoctorMessages from "../Pages/dashboard/doctor/Messages";
 import PatientVisitNotes from "../Pages/visit/PatientVisitNotes";
 
 // The video call pulls in LiveKit, so it loads only when a visit is opened.
@@ -147,6 +149,22 @@ const AppRouter = () => {
               allowedUser={"patient"}
             >
               <LabReports />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/patient/messages"
+          element={
+            <ProtectedRoute redirectUrl={"/patient/login"} allowedUser={"patient"}>
+              <PatientMessages />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/doctor/messages"
+          element={
+            <ProtectedRoute redirectUrl={"/logindoc"} allowedUser={"doctor"}>
+              <DoctorMessages />
             </ProtectedRoute>
           }
         />

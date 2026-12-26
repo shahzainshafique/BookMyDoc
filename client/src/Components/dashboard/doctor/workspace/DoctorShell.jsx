@@ -3,9 +3,12 @@ import PropTypes from "prop-types";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import useActiveNavInView from "../../../../Hooks/useActiveNavInView";
 import { useDispatch, useSelector } from "react-redux";
-import { RxDashboard, RxCalendar, RxBarChart, RxFileText, RxPerson, RxPeople, RxExit } from "react-icons/rx";
+import { RxDashboard, RxCalendar, RxBarChart, RxFileText, RxPerson, RxPeople, RxExit, RxChatBubble } from "react-icons/rx";
 import { deleteCookie } from "../../../../Helpers/cookies";
 import { logoutSuccess } from "../../../../Features/authSlice";
+import { closeRealtime } from "../../../../Helpers/realtime";
+import useUnreadMessages from "../../../../Hooks/useUnreadMessages";
+import UnreadBadge from "../../../chat/UnreadBadge";
 import useDocCall from "../../../../Hooks/useDocCall";
 import { compactHours, hoursOrDefault } from "../../../../Helpers/hours";
 import Avatar from "./Avatar";
@@ -14,6 +17,7 @@ const NAV = [
   { name: "Dashboard", icon: RxDashboard, url: "/docdash" },
   { name: "Calendar", icon: RxCalendar, url: "/doctor/calendar" },
   { name: "Statistics", icon: RxBarChart, url: "/doctor/statistics" },
+  { name: "Messages", icon: RxChatBubble, url: "/doctor/messages", badge: true },
   { name: "Patient records", icon: RxPeople, url: "/doctor/patients" },
   { name: "Lab reports", icon: RxFileText, url: "/doctor/reports" },
   { name: "Profile", icon: RxPerson, url: "/doctor/profile" },
@@ -41,7 +45,10 @@ const DoctorShell = ({ children }) => {
     };
   }, [getProfile]);
 
+  const unread = useUnreadMessages();
+
   const logout = () => {
+    closeRealtime();
     deleteCookie("authToken");
     deleteCookie("userType");
     dispatch(logoutSuccess());
@@ -62,7 +69,7 @@ const DoctorShell = ({ children }) => {
           </button>
         </div>
         <nav ref={navRef} aria-label="Doctor" className="flex lg:flex-col gap-1 overflow-x-auto pt-2 lg:pt-0">
-          {NAV.map(({ name, icon: Icon, url }) => (
+          {NAV.map(({ name, icon: Icon, url, badge }) => (
             <NavLink
               key={url}
               to={url}
@@ -74,8 +81,13 @@ const DoctorShell = ({ children }) => {
                 }`
               }
             >
-              <Icon aria-hidden="true" className="text-lg" />
-              {name}
+              {({ isActive }) => (
+                <>
+                  <Icon aria-hidden="true" className="text-lg" />
+                  {name}
+                  {badge && <UnreadBadge count={unread} active={isActive} />}
+                </>
+              )}
             </NavLink>
           ))}
         </nav>

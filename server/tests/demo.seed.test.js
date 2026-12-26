@@ -211,3 +211,34 @@ describe("demo visit notes", () => {
     expect(await VisitNote().countDocuments()).toBe(1);
   });
 });
+
+describe("demo messages", () => {
+  const Message = () => mongoose.model("Message");
+
+  test("seed threads with the demo doctor, with unread messages for both demo accounts, and don't pile up", async () => {
+    await resetDemo();
+    await resetDemo();
+    const demoPatient = await Patient().findOne({ email: "demo.patient@bookmydoc.dev" });
+    const all = await Message().find({}).lean();
+    expect(all.length).toBeGreaterThan(4);
+    expect(all.every((m) => m.isDemo)).toBe(true);
+    const unreadForPatient = all.filter((m) => String(m.patient) === String(demoPatient._id) && m.from === "doctor" && !m.readAt);
+    const unreadForDoctor = all.filter((m) => m.from === "patient" && !m.readAt);
+    expect(unreadForPatient).toHaveLength(1);
+    expect(unreadForDoctor).toHaveLength(2);
+    // Every thread is between people with a visit together.
+    for (const m of all) {
+      const p = await Patient().findById(m.patient);
+      expect(p.appointments.some((a) => String(a.doctor) === String(m.doctor))).toBe(true);
+    }
+  });
+
+  test("messages a visitor sent on demo accounts are wiped", async () => {
+    await resetDemo();
+    const demoPatient = await Patient().findOne({ email: "demo.patient@bookmydoc.dev" });
+    const before = await Message().countDocuments();
+    await Message().create({ doctor: demoPatient.appointments[0].doctor, patient: demoPatient._id, from: "patient", text: "Visitor test" });
+    await resetDemo();
+    expect(await Message().countDocuments()).toBe(before);
+  });
+});
