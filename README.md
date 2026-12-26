@@ -19,6 +19,8 @@ npm run demo
 
 The first run installs packages and downloads a throwaway MongoDB and LiveKit's media server, so it takes a few minutes; later runs start in seconds. It opens the app in your browser with the demo doctors, patients, appointments, lab reports and chats. Click "Try as doctor" or "Try as patient". For a video visit or a live chat, open the other side in a private window. Everything resets when you stop it with Ctrl+C. The AI features switch on if `server/.env` has an `ANTHROPIC_API_KEY`. `npm run demo:no-video` skips LiveKit.
 
+If the MongoDB download fails (some networks block it), put your own database in `server/.env` as `MONGODB_URI=<your MongoDB Atlas connection string>` and run it again. Only the demo accounts in that database are created and reset.
+
 ## Requirements
 
 - Node.js 22

@@ -7,8 +7,12 @@
 // with the demo doctors and patients, LiveKit's media server for video
 // visits, and the website, then opens the browser. Ctrl+C stops it all.
 //
-// Optional: put ANTHROPIC_API_KEY=... in server/.env to try the AI lab
-// report summaries, symptom checker and visit notes.
+// Optional, in server/.env:
+//   MONGODB_URI=...        use this database (e.g. MongoDB Atlas) instead of
+//                          the throwaway one. Only the demo accounts in it are
+//                          created and reset; nothing else is touched.
+//   ANTHROPIC_API_KEY=...  switch on the AI lab report summaries, symptom
+//                          checker and visit notes.
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -26,7 +30,19 @@ const API_PORT = Number(process.env.DEMO_API_PORT || 5055);
 const WEB_PORT = Number(process.env.DEMO_WEB_PORT || 5173);
 const LIVEKIT_PORT = 7880;
 const wantVideo = !process.argv.includes("--no-video");
-const npm = IS_WINDOWS ? "npm.cmd" : "npm";
+
+// Settings from server/.env (the API reads the same file).
+const serverEnv = (() => {
+  const file = path.join(SERVER, ".env");
+  if (!fs.existsSync(file)) return {};
+  const out = {};
+  for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
+    if (m) out[m[1]] = m[2].replace(/^(['"])(.*)\1$/, "$2");
+  }
+  return out;
+})();
+const setting = (name) => process.env[name] || serverEnv[name] || "";
 
 const say = (line) => console.log(`\x1b[32m›\x1b[0m ${line}`);
 const warn = (line) => console.log(`\x1b[33m!\x1b[0m ${line}`);
@@ -41,7 +57,7 @@ if (major < 20) fail(`Node 20 or newer is needed (this is ${process.version}). G
 const installIfMissing = (dir, name) => {
   if (fs.existsSync(path.join(dir, "node_modules"))) return;
   say(`Installing the ${name}'s packages (first run only)…`);
-  const result = spawnSync(npm, ["ci", "--no-audit", "--no-fund"], { cwd: dir, stdio: "inherit", shell: IS_WINDOWS });
+  const result = spawnSync("npm ci --no-audit --no-fund", { cwd: dir, stdio: "inherit", shell: true });
   if (result.status !== 0) fail(`Couldn't install the ${name}'s packages. Check your internet connection and run npm run demo again.`);
 };
 
@@ -132,10 +148,25 @@ const openBrowser = (url) => {
 
   const video = wantVideo && (await ensureLivekit());
 
-  say("Starting the database…");
-  const { MongoMemoryReplSet } = require(path.join(SERVER, "node_modules", "mongodb-memory-server"));
-  const db = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: "wiredTiger" } });
-
+  let db = null;
+  let mongoUri = setting("MONGODB_URI");
+  if (mongoUri) {
+    say("Using the database from MONGODB_URI in server/.env.");
+  } else {
+    say("Starting a throwaway database…");
+    const { MongoMemoryReplSet } = require(path.join(SERVER, "node_modules", "mongodb-memory-server"));
+    try {
+      db = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: "wiredTiger" } });
+    } catch (error) {
+      fail(
+        `Couldn't download MongoDB for the throwaway database (${String(error.message).split("\n")[0].trim()}).\n` +
+          "  Either try again on another connection, or use your own database: add a line\n" +
+          "    MONGODB_URI=<your MongoDB Atlas connection string>\n" +
+          "  to server/.env and run npm run demo again."
+      );
+    }
+    mongoUri = db.getUri("bookmydoc-demo");
+  }
   const children = [];
   let stopping = false;
   const stop = async (code = 0) => {
@@ -145,19 +176,24 @@ const openBrowser = (url) => {
     say("Stopping…");
     for (const child of children) {
       try {
-        child.kill();
+        // On Windows a shell-started child (the website) needs its whole
+        // process tree stopped, or Vite keeps running.
+        if (IS_WINDOWS && child.pid) spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+        else child.kill();
       } catch {
         /* already gone */
       }
     }
-    await db.stop().catch(() => {});
+    if (db) await db.stop().catch(() => {});
     process.exit(code);
   };
   process.on("SIGINT", () => stop(0));
   process.on("SIGTERM", () => stop(0));
 
   const run = (name, cmd, args, opts) => {
-    const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"], shell: IS_WINDOWS && cmd === npm, ...opts });
+    const child = args
+      ? spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"], ...opts })
+      : spawn(cmd, { stdio: ["ignore", "pipe", "pipe"], shell: true, ...opts });
     const prefix = `\x1b[2m[${name}]\x1b[0m `;
     const relay = (stream, out) =>
       stream.on("data", (chunk) =>
@@ -194,7 +230,7 @@ const openBrowser = (url) => {
     env: {
       ...process.env,
       NODE_ENV: "development",
-      MONGODB_URI: db.getUri("bookmydoc-demo"),
+      MONGODB_URI: mongoUri,
       JWT_SECRET: process.env.JWT_SECRET || "local-demo-secret",
       DEMO_MODE: "true",
       PORT: String(API_PORT),
@@ -210,7 +246,7 @@ const openBrowser = (url) => {
   }
 
   say("Starting the website…");
-  run("web", npm, ["run", "dev", "--", "--port", String(WEB_PORT), "--strictPort"], {
+  run("web", `npm run dev -- --port ${WEB_PORT} --strictPort`, null, {
     cwd: CLIENT,
     env: { ...process.env, VITE_BACKEND_URL: `http://localhost:${API_PORT}` },
   });
@@ -220,16 +256,16 @@ const openBrowser = (url) => {
     return stop(1);
   }
 
-  const ai = fs.existsSync(path.join(SERVER, ".env")) && /^\s*ANTHROPIC_API_KEY\s*=\s*\S/m.test(fs.readFileSync(path.join(SERVER, ".env"), "utf8"));
+  const ai = Boolean(setting("ANTHROPIC_API_KEY"));
   console.log(`
   \x1b[1mBookMyDoc is running at ${url}\x1b[0m
 
   Try as doctor / Try as patient   on the home page, no signup needed
   Video visit                      ${video ? "the demo doctor's 16:00 visit today is with the demo patient.\n                                   Open one side in a normal window and the other in a private window." : "off (LiveKit isn't running)"}
   Live chat                        same two windows: Messages in the sidebar
-  AI features                      ${ai || process.env.ANTHROPIC_API_KEY ? "on" : "off. Put ANTHROPIC_API_KEY=... in server/.env to switch them on"}
+  AI features                      ${ai ? "on" : "off. Put ANTHROPIC_API_KEY=... in server/.env to switch them on"}
 
-  Everything resets when you stop. Ctrl+C to stop.
+  ${db ? "Everything resets when you stop." : "Demo accounts reset each night at 03:00 UTC."} Ctrl+C to stop.
 `);
   openBrowser(url);
 })().catch((error) => fail(`Couldn't start the demo: ${error.message}`));
