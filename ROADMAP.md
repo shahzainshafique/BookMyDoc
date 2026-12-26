@@ -25,11 +25,11 @@ The full plan is in [docs/superpowers/specs/2026-12-25-showcase-roadmap-design.m
 1. **Working hours and open-slot booking.** Done. Doctors set weekly hours at signup and on their profile; patients and doctors pick from open 30-minute slots; the server rejects bookings outside hours, in the past or double-booked.
 2. **Patient side polish.** Done. Booking, cancelling and rescheduling are checked end to end by browser tests in CI, errors are clear, the uncharged cancellation fee is gone, and the patient pages share the forest and coral design.
 3. **Doctor sidebar.** Done. The doctor side has a new forest and coral design, a week calendar and a statistics page with charts. Chat stays hidden until Phase 3.
-4. **Appointment emails.** Confirmation, cancellation and reschedule emails (logged, not sent, for demo accounts).
+4. **Appointment emails.** Done. Confirmation, cancellation and reschedule emails to both sides (logged, not sent, for demo accounts).
 
 **Phase 3: advanced, each with its own short design first**
 
-1. Lab reports with AI summaries (Claude reads the PDF or photo).
+1. **Lab reports with AI summaries.** Done. Patients and their doctors upload a PDF or photo; Claude writes a plain summary, a clinical summary and a flagged results table, within daily cost limits. Live summaries need an `ANTHROPIC_API_KEY`.
 2. Patient health timeline.
 3. AI symptom checker that links to booking.
 4. Video visits.

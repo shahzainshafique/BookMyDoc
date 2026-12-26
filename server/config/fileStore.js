@@ -37,6 +37,15 @@ const openFile = async (id) => {
   };
 };
 
+// Reads a whole file into memory; null for an invalid or unknown id.
+const readFileBuffer = async (id) => {
+  const file = await openFile(id);
+  if (!file) return null;
+  const chunks = [];
+  for await (const chunk of file.stream) chunks.push(chunk);
+  return Buffer.concat(chunks);
+};
+
 const deleteFile = async (id) => {
   const _id = toObjectId(id);
   if (!_id) return;
@@ -57,4 +66,4 @@ const deleteFilesByOwner = async (ownerIds) => {
   return files.length;
 };
 
-module.exports = { saveFile, openFile, deleteFile, deleteFilesByOwner };
+module.exports = { saveFile, openFile, readFileBuffer, deleteFile, deleteFilesByOwner };

@@ -4,6 +4,9 @@ const path = require("path");
 
 const app = express();
 app.disable("x-powered-by");
+// Behind a host's proxy (Render, Heroku...), set TRUST_PROXY=1 so req.ip is
+// the visitor's address; the AI limits count per IP.
+if (process.env.TRUST_PROXY) app.set("trust proxy", Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
 app.use(express.json({ limit: "100kb" }));
 
 // Restrict browsers to the configured front-end origin(s), e.g.
@@ -38,6 +41,7 @@ app.use("/api/admin", require("./routes/admin.route"));
 app.use("/api/otp", require("./routes/otp.route"));
 app.use("/api/demo", require("./routes/demo.route"));
 app.use("/api/files", require("./routes/file.route"));
+app.use("/api/reports", require("./routes/report.route"));
 
 // Unknown routes and wrong HTTP methods.
 app.use((req, res) => res.status(404).send({ error: "Not found" }));
