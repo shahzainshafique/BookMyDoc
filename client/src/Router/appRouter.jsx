@@ -18,6 +18,7 @@ import LabReports from "../Pages/dashboard/patient/LabReports";
 import DoctorLabReports from "../Pages/dashboard/doctor/LabReports";
 import HealthTimeline from "../Pages/dashboard/patient/HealthTimeline";
 import PatientRecords from "../Pages/dashboard/doctor/PatientRecords";
+import SymptomChecker from "../Pages/dashboard/patient/SymptomChecker";
 
 const AppRouter = () => {
   return (
@@ -106,6 +107,17 @@ const AppRouter = () => {
               allowedUser={"patient"}
             >
               <MyAppointments />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/patient/symptoms"
+          element={
+            <ProtectedRoute
+              redirectUrl={"/patient/login"}
+              allowedUser={"patient"}
+            >
+              <SymptomChecker />
             </ProtectedRoute>
           }
         />

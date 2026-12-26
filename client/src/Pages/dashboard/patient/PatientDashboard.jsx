@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
@@ -57,7 +57,8 @@ const PatientDashboard = () => {
 
   const [doctors, setDoctors] = useState([]);
   const [search, setSearch] = useState("");
-  const [specialty, setSpecialty] = useState("");
+  const [params] = useSearchParams();
+  const [specialty, setSpecialty] = useState(params.get("specialty") || "");
   const [loading, setLoading] = useState(true);
   const [nextVisit, setNextVisit] = useState(undefined);
   const [selectedDoctor, setSelectedDoctor] = useState(null);
@@ -218,6 +219,12 @@ const PatientDashboard = () => {
               Search
             </button>
           </form>
+          <p className="-mt-2 text-[14px] text-forest-600">
+            Not sure who to see?{" "}
+            <Link to="/patient/symptoms" className="font-semibold text-forest underline underline-offset-4 hover:text-coral-600">
+              Check your symptoms
+            </Link>
+          </p>
           {specialties.length > 1 && (
             <div>
               <p id="specialties-label" className="text-[13px] text-forest-400 mb-2">Specialties</p>

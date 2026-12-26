@@ -133,6 +133,14 @@ Without `ANTHROPIC_API_KEY`, uploads still work and are marked as having no AI s
 
 Doctors get the same view under **Patient records**, one patient at a time: their own visits with that patient and all of the patient's lab reports. Visits with other doctors stay private to the patient.
 
+## Symptom checker
+
+**Check symptoms** lets a patient describe what's wrong, with an optional age and how long it has been going on. The answer says how soon to see a doctor (emergency, today, in a few days, or a regular appointment), which specialty, what to watch for and what to ask, with a button that opens Find a doctor filtered to that specialty. "Not sure who to see?" on Find a doctor links here.
+
+Safety comes first and doesn't depend on AI: the server checks the text for emergency signs (chest pain, stroke signs, serious breathing trouble, collapse or seizure, heavy bleeding, severe allergic reactions, overdose or poisoning, and thoughts of self-harm) and answers at once with "Get emergency help now", without calling the model or offering a booking. Signs the person says they don't have ("no chest pain") are ignored.
+
+Everything else goes to Claude (`claude-opus-5-6`, structured output, refusal fallbacks on), which must pick a specialty from those the app's doctors actually have, plus General Practice. Calls count against the same daily limits as lab reports. Three worked examples on the page have answers stored in advance, so the demo works without an `ANTHROPIC_API_KEY`; without a key, other text gets a message saying the checker is off. Nothing the patient types is stored.
+
 ## Project layout
 
 ```

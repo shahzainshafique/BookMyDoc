@@ -124,3 +124,20 @@ test("an empty password asks for one before asking for length", async () => {
   const errors = await errorsOf(patientSignupSchema, { firstname: "A", lastname: "B", phonenumber: "0300123456", email: "a@b.co", password: "" });
   expect(errors).toEqual({ password: "Choose a password" });
 });
+
+describe("symptomSchema", () => {
+  test("needs a real description and a sensible age", async () => {
+    const { symptomSchema } = await import("../forms");
+    expect(await errorsOf(symptomSchema, { description: "ow", age: "200", duration: "" })).toEqual({
+      description: "Describe your symptoms in a sentence or two",
+      age: "Enter an age from 0 to 120",
+    });
+    expect(await errorsOf(symptomSchema, { description: "x".repeat(1501), age: "", duration: "" })).toEqual({
+      description: "Keep it under 1500 characters",
+    });
+    expect(await errorsOf(symptomSchema, { description: "A dry cough for a week", age: "", duration: "week-plus" })).toEqual({});
+    expect(await errorsOf(symptomSchema, { description: "A dry cough for a week", age: "4.5", duration: "" })).toEqual({
+      age: "Enter an age from 0 to 120",
+    });
+  });
+});
