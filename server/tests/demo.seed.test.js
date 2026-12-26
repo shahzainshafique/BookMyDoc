@@ -126,3 +126,50 @@ describe("resetDemo", () => {
     expect(ana.appointments.map((a) => a.appointmentId)).toEqual(["other"]);
   });
 });
+
+describe("demo lab reports", () => {
+  const LabReport = () => mongoose.model("LabReport");
+  const files = () => mongoose.connection.db.collection("files.files");
+
+  test("come with summaries and a real PDF, and don't pile up", async () => {
+    await resetDemo();
+    await resetDemo();
+    const reports = await LabReport().find({}).lean();
+    expect(reports).toHaveLength(3);
+    reports.forEach((r) => {
+      expect(r.status).toBe("ready");
+      expect(r.isDemo).toBe(true);
+      expect(r.summary.values.length).toBeGreaterThan(0);
+    });
+    expect(await files().countDocuments()).toBe(3);
+    const demoPatient = await Patient().findOne({ email: "demo.patient@bookmydoc.dev" });
+    expect(reports.filter((r) => String(r.patient) === String(demoPatient._id))).toHaveLength(2);
+  });
+
+  test("visitors' uploads to demo accounts are wiped too", async () => {
+    await resetDemo();
+    const demoPatient = await Patient().findOne({ email: "demo.patient@bookmydoc.dev" });
+    await LabReport().create({
+      patient: demoPatient._id, uploadedBy: "patient", uploaderId: demoPatient._id,
+      fileId: "x", filename: "x.pdf", contentType: "application/pdf", size: 1, isDemo: true,
+    });
+    await resetDemo();
+    expect(await LabReport().countDocuments()).toBe(3);
+  });
+
+  test("the sample PDF is a well-formed PDF", () => {
+    const { buildLabPdf } = require("../demo/samplePdf");
+    const pdf = buildLabPdf({ lab: "Lab", title: "CBC", patientName: "A (B)", date: "1 Jan", rows: [{ name: "Hb", value: "11", unit: "g/dL", referenceRange: "12-15", flag: "low" }] }).toString("latin1");
+    expect(pdf.startsWith("%PDF-1.4")).toBe(true);
+    const xref = Number(pdf.match(/startxref\n(\d+)/)[1]);
+    expect(pdf.slice(xref, xref + 4)).toBe("xref");
+    expect(pdf).toContain("(Patient: A \\(B\\))");
+  });
+});
+
+test("demo reports are dated in the past, as set", async () => {
+  const now = new Date("2026-12-26T12:00:00Z");
+  await resetDemo({ now });
+  const dates = (await mongoose.model("LabReport").find({}).sort({ createdAt: -1 }).lean()).map((r) => r.createdAt.toISOString().slice(0, 10));
+  expect(dates).toEqual(["2026-12-20", "2026-12-12", "2026-11-16"]);
+});

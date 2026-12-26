@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import useActiveNavInView from "../../../../Hooks/useActiveNavInView";
 import { useDispatch, useSelector } from "react-redux";
-import { RxDashboard, RxCalendar, RxBarChart, RxPerson, RxExit } from "react-icons/rx";
+import { RxDashboard, RxCalendar, RxBarChart, RxFileText, RxPerson, RxExit } from "react-icons/rx";
 import { deleteCookie } from "../../../../Helpers/cookies";
 import { logoutSuccess } from "../../../../Features/authSlice";
 import useDocCall from "../../../../Hooks/useDocCall";
@@ -13,6 +14,7 @@ const NAV = [
   { name: "Dashboard", icon: RxDashboard, url: "/docdash" },
   { name: "Calendar", icon: RxCalendar, url: "/doctor/calendar" },
   { name: "Statistics", icon: RxBarChart, url: "/doctor/statistics" },
+  { name: "Lab reports", icon: RxFileText, url: "/doctor/reports" },
   { name: "Profile", icon: RxPerson, url: "/doctor/profile" },
 ];
 
@@ -20,6 +22,7 @@ const NAV = [
 // the page on a sage background.
 const DoctorShell = ({ children }) => {
   const navigate = useNavigate();
+  const navRef = useActiveNavInView(useLocation().pathname);
   const dispatch = useDispatch();
   const { getProfile } = useDocCall();
   const docName = useSelector((state) => state.auth.doctorName);
@@ -57,7 +60,7 @@ const DoctorShell = ({ children }) => {
             Log out
           </button>
         </div>
-        <nav aria-label="Doctor" className="flex lg:flex-col gap-1 overflow-x-auto pt-2 lg:pt-0">
+        <nav ref={navRef} aria-label="Doctor" className="flex lg:flex-col gap-1 overflow-x-auto pt-2 lg:pt-0">
           {NAV.map(({ name, icon: Icon, url }) => (
             <NavLink
               key={url}

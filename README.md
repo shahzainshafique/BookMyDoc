@@ -117,6 +117,16 @@ Logins return a token that carries the account's role; every protected route che
 
 Booking, cancelling or moving an appointment emails both the patient and the doctor, worded by who made the change; a move gives the old and the new time. Walk-ins with no email address and demo accounts get no email: the server logs a line for each one instead. Emails go out after the change is saved, so a mail server problem never fails or undoes a booking.
 
+## Lab reports
+
+A patient can upload a lab report (a PDF, or a JPEG or PNG photo, up to 5 MB) from **Lab reports** in their sidebar. A doctor can see the reports of any patient they have an appointment with, and add one for that patient. Files are stored in MongoDB (GridFS) and served only to the patient and their doctors.
+
+Each upload is read by Claude (model `claude-opus-5-6`, through `@anthropic-ai/sdk` on the server) into three things: a plain-language summary for the patient, a clinical summary for the doctor, and a table of every value with its unit, the reference range printed on the report, and a low, normal, high or abnormal flag. The page notes that the summary is written by AI and isn't medical advice. The file goes to the API directly as a PDF or image; there is no separate OCR step. If the model declines a request, the API retries it on a fallback model (`server-side-fallback-2026-07-01`, `fallbacks: "default"`).
+
+Summaries are made in the background: the upload returns at once and the page checks back every few seconds. To keep a public demo's costs bounded, each call counts against three daily limits, all set in `.env`: per account (`AI_ACCOUNT_DAILY_LIMIT`, default 5), per IP address (`AI_IP_DAILY_LIMIT`, default 10) and for the whole app (`AI_DAILY_LIMIT`, default 50). Past a limit the report is kept and says to try again tomorrow. Behind a proxy (Render, Heroku), set `TRUST_PROXY=1` so the per-IP limit sees visitors' addresses.
+
+Without `ANTHROPIC_API_KEY`, uploads still work and are marked as having no AI summary. The demo accounts come with three sample reports whose summaries were written in advance, so the feature can be shown without a key. Claude Opus 5.6 requires 30-day data retention on the Anthropic account; the demo holds only made-up data.
+
 ## Project layout
 
 ```
@@ -125,6 +135,7 @@ server/
   server.js           loads env, connects to MongoDB, starts listening
   config/             database connection and startup index fixes
   controller/         request handlers
+  lib/                emails, lab report AI, AI usage limits
   middleware/auth.js  token and role checks
   models/             Mongoose schemas
   routes/             URL to handler mapping

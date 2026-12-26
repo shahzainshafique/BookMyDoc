@@ -60,5 +60,5 @@ test("the shared demo doctor's profile and photo can't be changed", async () => 
   expect(res.body.error).toBe("Profile changes are turned off in the demo.");
   const stored = await mongoose.model("Doctor").findOne({ email: DEMO_DOCTOR_EMAIL });
   expect(stored.firstname).toBe("Sarah");
-  expect(await mongoose.connection.db.collection("files.files").countDocuments()).toBe(0);
+  expect(await mongoose.connection.db.collection("files.files").countDocuments({ "metadata.ownerId": String(doctor._id) })).toBe(0);
 });

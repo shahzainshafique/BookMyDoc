@@ -14,6 +14,8 @@ import PatientDashboard from "../Pages/dashboard/patient/PatientDashboard";
 import MyAppointments from "../Pages/dashboard/patient/MyAppointments";
 import Calendar from "../Pages/dashboard/doctor/Calendar";
 import Statistics from "../Pages/dashboard/doctor/Statistics";
+import LabReports from "../Pages/dashboard/patient/LabReports";
+import DoctorLabReports from "../Pages/dashboard/doctor/LabReports";
 
 const AppRouter = () => {
   return (
@@ -60,6 +62,14 @@ const AppRouter = () => {
           }
         />
         <Route
+          path="/doctor/reports"
+          element={
+            <ProtectedRoute redirectUrl={"/logindoc"} allowedUser={"doctor"}>
+              <DoctorLabReports />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/doctor/profile"
           element={
             <ProtectedRoute redirectUrl={"/logindoc"} allowedUser={"doctor"}>
@@ -86,6 +96,17 @@ const AppRouter = () => {
               allowedUser={"patient"}
             >
               <MyAppointments />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/patient/reports"
+          element={
+            <ProtectedRoute
+              redirectUrl={"/patient/login"}
+              allowedUser={"patient"}
+            >
+              <LabReports />
             </ProtectedRoute>
           }
         />

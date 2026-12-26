@@ -66,5 +66,5 @@ test("the demo reset deletes demo doctors' photos", async () => {
   });
   expect(await filesColl().countDocuments({ "metadata.ownerId": String(demo._id) })).toBe(1);
   await resetDemo();
-  expect(await filesColl().countDocuments()).toBe(0);
+  expect(await filesColl().countDocuments({ "metadata.ownerId": String(demo._id) })).toBe(0);
 });

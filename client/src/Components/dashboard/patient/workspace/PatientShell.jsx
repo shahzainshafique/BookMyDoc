@@ -1,7 +1,8 @@
 import PropTypes from "prop-types";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import useActiveNavInView from "../../../../Hooks/useActiveNavInView";
 import { useDispatch, useSelector } from "react-redux";
-import { RxMagnifyingGlass, RxCalendar, RxExit } from "react-icons/rx";
+import { RxMagnifyingGlass, RxCalendar, RxFileText, RxExit } from "react-icons/rx";
 import { deleteCookie } from "../../../../Helpers/cookies";
 import { logoutSuccess } from "../../../../Features/authSlice";
 import Avatar from "../../doctor/workspace/Avatar";
@@ -9,12 +10,14 @@ import Avatar from "../../doctor/workspace/Avatar";
 const NAV = [
   { name: "Find a doctor", icon: RxMagnifyingGlass, url: "/patientdash" },
   { name: "My appointments", icon: RxCalendar, url: "/patient/appointments" },
+  { name: "Lab reports", icon: RxFileText, url: "/patient/reports" },
 ];
 
 // The patient's side: the same forest sidebar as the doctor's (a top bar on
 // small screens) and the page on a sage background.
 const PatientShell = ({ children }) => {
   const navigate = useNavigate();
+  const navRef = useActiveNavInView(useLocation().pathname);
   const dispatch = useDispatch();
   const name = useSelector((state) => state.auth.patientName);
 
@@ -38,7 +41,7 @@ const PatientShell = ({ children }) => {
             Log out
           </button>
         </div>
-        <nav aria-label="Patient" className="flex lg:flex-col gap-1 overflow-x-auto pt-2 lg:pt-0">
+        <nav ref={navRef} aria-label="Patient" className="flex lg:flex-col gap-1 overflow-x-auto pt-2 lg:pt-0">
           {NAV.map(({ name: label, icon: Icon, url }) => (
             <NavLink
               key={url}
