@@ -21,21 +21,10 @@ const adminSchema = new mongoose.Schema({
     required: true,
   },
 });
-adminSchema.pre("save", function (next) {
-    const admin = this;
-  
-    if (!admin.isModified("password")) return next();
-  
-    bcrypt.genSalt(10, function (err, salt) {
-      if (err) return next(err);
-  
-      bcrypt.hash(admin.password, salt, function (err, hash) {
-        if (err) return next(err);
-        admin.password = hash;
-        next();
-      });
-    });
-  });
+adminSchema.pre("save", async function () {
+  if (!this.isModified("password")) return;
+  this.password = await bcrypt.hash(this.password, await bcrypt.genSalt(10));
+});
 adminSchema.methods.comparePassword = function (candidatePassword, cb) {
     bcrypt.compare(candidatePassword, this.password, function (err, isMatch) {
       if (err) return cb(err);

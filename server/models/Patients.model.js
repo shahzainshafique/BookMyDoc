@@ -71,20 +71,9 @@ const patientSchema = mongoose.Schema({
 });
 
 
-patientSchema.pre("save", function (next) {
-  const patient = this;
-
-  if (!patient.isModified("password")) return next();
-
-  bcrypt.genSalt(10, function (err, salt) {
-    if (err) return next(err);
-
-    bcrypt.hash(patient.password, salt, function (err, hash) {
-      if (err) return next(err);
-      patient.password = hash;
-      next();
-    });
-  });
+patientSchema.pre("save", async function () {
+  if (!this.isModified("password")) return;
+  this.password = await bcrypt.hash(this.password, await bcrypt.genSalt(10));
 });
 patientSchema.methods.comparePassword = function (candidatePassword, cb) {
   bcrypt.compare(candidatePassword, this.password, function (err, isMatch) {
