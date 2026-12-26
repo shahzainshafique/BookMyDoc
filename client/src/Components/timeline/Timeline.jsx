@@ -34,6 +34,22 @@ const reportPill = (e) => {
   );
 };
 
+// "Visit notes" for a visit with notes; for the doctor, "Write notes" on
+// a visit that was seen but has none yet.
+const notesLink = (event, role) => {
+  const label = event.notes ? "Visit notes" : role === "doctor" && event.status === "completed" ? "Write notes" : null;
+  if (!label || !event.id) return null;
+  return (
+    <Link
+      to={`/${role}/visit/${encodeURIComponent(event.id)}/notes`}
+      className="mt-1 inline-block text-[14px] font-semibold text-forest underline underline-offset-4 hover:text-coral-600"
+    >
+      {label}
+      {role === "doctor" && event.notes === "draft" ? " (draft)" : ""}
+    </Link>
+  );
+};
+
 const VisitBody = ({ event, role }) => {
   const s = VISIT_STATUS[event.status] || VISIT_STATUS.pending;
   const who =
@@ -51,6 +67,7 @@ const VisitBody = ({ event, role }) => {
       <p className="mt-0.5 text-[14px] text-forest-600">
         {[role !== "doctor" && event.doctor?.specialization, event.time, event.location].filter(Boolean).join(", ")}
       </p>
+      {notesLink(event, role)}
     </>
   );
 };

@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Patient = require("../models/Patients.model");
 const Doctor = require("../models/Doctors.model");
 const LabReport = require("../models/LabReport.model");
+const VisitNote = require("../models/VisitNote.model");
 
 const DOCTOR_FIELDS = "firstname lastname specialization";
 const OUT_OF_RANGE = ["low", "high", "abnormal"];
@@ -11,7 +12,7 @@ const dayKey = (date) => {
   return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
 };
 
-const visitEvent = (a) => ({
+const visitEvent = (a, notes = null) => ({
   type: "visit",
   id: a.appointmentId,
   date: a.appointmentDate,
@@ -26,6 +27,8 @@ const visitEvent = (a) => ({
         specialization: a.doctor.specialization,
       }
     : null,
+  // "shared" or "draft" when the visit has notes the viewer may open.
+  notes,
   sortKey: `${dayKey(a.appointmentDate)}T${a.appointmentTime || "00:00"}`,
 });
 
@@ -72,7 +75,12 @@ exports.getTimeline = async (req, res) => {
       .limit(200)
       .lean();
 
-    const events = [...visits.map(visitEvent), ...reports.map(reportEvent)]
+    const noteFilter = { appointmentId: { $in: visits.map((a) => a.appointmentId) }, notes: { $ne: null } };
+    if (req.user.role === "patient") noteFilter.status = "shared";
+    const notes = await VisitNote.find(noteFilter, "appointmentId status").lean();
+    const noteStatus = new Map(notes.map((n) => [n.appointmentId, n.status]));
+
+    const events = [...visits.map((a) => visitEvent(a, noteStatus.get(a.appointmentId) || null)), ...reports.map(reportEvent)]
       .sort((a, b) => b.sortKey.localeCompare(a.sortKey))
       .map(({ sortKey, ...event }) => event);
 

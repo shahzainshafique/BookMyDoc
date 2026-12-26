@@ -181,3 +181,33 @@ test("demo reports are dated in the past, as set", async () => {
   const dates = (await mongoose.model("LabReport").find({}).sort({ createdAt: -1 }).lean()).map((r) => r.createdAt.toISOString().slice(0, 10));
   expect(dates).toEqual(["2026-12-20", "2026-12-12", "2026-11-16"]);
 });
+
+describe("demo visit notes", () => {
+  const VisitNote = () => mongoose.model("VisitNote");
+
+  test("the demo patient's last visit with the demo doctor has shared notes, and they don't pile up", async () => {
+    await resetDemo();
+    await resetDemo();
+    const notes = await VisitNote().find({}).lean();
+    expect(notes).toHaveLength(1);
+    const [note] = notes;
+    expect(note.status).toBe("shared");
+    expect(note.transcript.length).toBeGreaterThan(5);
+    expect(note.notes.patientSummary).toMatch(/iron/);
+
+    const demoPatient = await Patient().findOne({ email: "demo.patient@bookmydoc.dev" });
+    const visit = demoPatient.appointments.find((a) => a.appointmentId === note.appointmentId);
+    expect(visit.appointmentStatus).toBe("completed");
+    expect(String(visit.doctor)).toBe(String(note.doctor));
+    expect(String(note.patient)).toBe(String(demoPatient._id));
+  });
+
+  test("notes a visitor started on a demo visit are wiped", async () => {
+    await resetDemo();
+    const demoPatient = await Patient().findOne({ email: "demo.patient@bookmydoc.dev" });
+    const today = demoPatient.appointments.find((a) => a.appointmentStatus === "pending");
+    await VisitNote().create({ appointmentId: today.appointmentId, doctor: today.doctor, patient: demoPatient._id });
+    await resetDemo();
+    expect(await VisitNote().countDocuments()).toBe(1);
+  });
+});

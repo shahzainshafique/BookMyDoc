@@ -113,3 +113,18 @@ test("only patients and doctors get in", async () => {
   await h.api().get("/api/timeline").expect(401);
   await timeline(h.tokenFor(new mongoose.Types.ObjectId(), "admin")).expect(403);
 });
+
+test("visits with notes say so: shared ones to the patient, any to the doctor", async () => {
+  const VisitNote = mongoose.model("VisitNote");
+  const v = await h.visitOn("2026-01-05", "completed");
+  const tl = (token, q = "") => h.api().get(`/api/timeline${q}`).set("Authorization", token);
+  const visitOf = (body) => body.events.find((e) => e.type === "visit");
+  expect(visitOf((await tl(v.patientToken)).body).notes).toBeNull();
+
+  await VisitNote.create({ appointmentId: v.appointmentId, doctor: v.doctor._id, patient: v.patient._id, status: "draft", notes: { plan: "x" } });
+  expect(visitOf((await tl(v.patientToken)).body).notes).toBeNull();
+  expect(visitOf((await tl(v.doctorToken, `?patientId=${v.patient._id}`)).body).notes).toBe("draft");
+
+  await VisitNote.updateOne({ appointmentId: v.appointmentId }, { status: "shared" });
+  expect(visitOf((await tl(v.patientToken)).body).notes).toBe("shared");
+});

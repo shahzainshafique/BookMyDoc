@@ -33,7 +33,7 @@ The full plan is in [docs/superpowers/specs/2026-12-25-showcase-roadmap-design.m
 2. **Patient health timeline.** Done. Patients see visits and lab reports on one timeline under My health; doctors see each patient's record under Patient records.
 3. **AI symptom checker.** Done. Suggests a specialty and how soon, links straight to booking, and answers emergency signs with a fixed safety check before any AI call.
 4. **Video visits.** Done. LiveKit calls between the doctor and patient on the day of a visit, with a camera check, screen sharing and a seeded demo visit both demo accounts can join.
-5. AI visit notes from the video transcript.
+5. **AI visit notes.** Done. With the patient's agreement, both sides of a video visit are transcribed in their browsers; Claude drafts notes from the transcript for the doctor to edit and share, and the patient sees the summary, plan and follow-up.
 6. Live chat between doctor and patient.
 
 ## Smaller known issues
