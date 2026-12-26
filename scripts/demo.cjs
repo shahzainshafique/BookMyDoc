@@ -54,9 +54,13 @@ const fail = (line) => {
 const [major] = process.versions.node.split(".").map(Number);
 if (major < 20) fail(`Node 20 or newer is needed (this is ${process.version}). Get it from https://nodejs.org.`);
 
+// Installs on the first run, and again after a pull changes the packages.
 const installIfMissing = (dir, name) => {
-  if (fs.existsSync(path.join(dir, "node_modules"))) return;
-  say(`Installing the ${name}'s packages (first run only)…`);
+  const installed = path.join(dir, "node_modules", ".package-lock.json");
+  const lock = path.join(dir, "package-lock.json");
+  const fresh = fs.existsSync(installed) && fs.statSync(installed).mtimeMs >= fs.statSync(lock).mtimeMs;
+  if (fresh) return;
+  say(fs.existsSync(installed) ? `Updating the ${name}'s packages…` : `Installing the ${name}'s packages (first run only)…`);
   const result = spawnSync("npm ci --no-audit --no-fund", { cwd: dir, stdio: "inherit", shell: true });
   if (result.status !== 0) fail(`Couldn't install the ${name}'s packages. Check your internet connection and run npm run demo again.`);
 };
