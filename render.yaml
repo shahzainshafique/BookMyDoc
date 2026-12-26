@@ -20,6 +20,14 @@ services:
         generateValue: true
       - key: CLIENT_ORIGIN
         sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: LIVEKIT_URL
+        sync: false
+      - key: LIVEKIT_API_KEY
+        sync: false
+      - key: LIVEKIT_API_SECRET
+        sync: false
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
